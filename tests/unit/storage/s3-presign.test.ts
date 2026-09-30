@@ -27,7 +27,8 @@ function recomputeSignature(url: string) {
   const canonicalQuery = [...parsed.searchParams.entries()]
     .filter(([name]) => name !== "X-Amz-Signature")
     .map(([name, value]) => [encodeURIComponent(name), encodeURIComponent(value)] as const)
-    .sort((left, right) => left[0].localeCompare(right[0]))
+    // Orden por código de carácter (SigV4), no por idioma.
+    .sort((left, right) => (left[0] < right[0] ? -1 : 1))
     .map(([name, value]) => `${name}=${value}`)
     .join("&");
 
@@ -98,6 +99,35 @@ describe("presignS3GetUrl", () => {
       'inline; filename="INV-1.pdf"'
     );
     expect(signature).toBe(expected);
+  });
+
+  // Firma de referencia generada con la librería oficial de AWS
+  // (@smithy/signature-v4, carga UNSIGNED-PAYLOAD) para esta misma petición. El fallo que cubre: ordenar
+  // los parámetros con localeCompare ponía `response-*` antes que `X-Amz-*` y S3
+  // devolvía SignatureDoesNotMatch, así que fotos y facturas no cargaban.
+  it("matches the signature of the official AWS signer", () => {
+    const url = new URL(
+      presignS3GetUrl({
+        ...BASE_INPUT,
+        responseContentType: "application/pdf",
+        responseContentDisposition: 'inline; filename="INV-1.pdf"',
+      })
+    );
+
+    expect(url.searchParams.get("X-Amz-Signature")).toBe(
+      "0b939fc82f1b34595e470dd6e02de1a6b242b06e796f4d9828746dd75f88166c"
+    );
+  });
+
+  it("signs the X-Amz parameters before the lowercase response overrides", () => {
+    const url = presignS3GetUrl({
+      ...BASE_INPUT,
+      responseContentType: "application/pdf",
+    });
+
+    expect(url.indexOf("X-Amz-SignedHeaders")).toBeLessThan(
+      url.indexOf("response-content-type")
+    );
   });
 
   it("includes and signs a session token when present", () => {

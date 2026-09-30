@@ -61,11 +61,26 @@ function sha256Hex(data: string) {
   return createHash("sha256").update(data, "utf8").digest("hex");
 }
 
+/**
+ * Orden por código de carácter, que es el que exige SigV4: las mayúsculas van
+ * antes que las minúsculas (`X-Amz-*` antes que `response-*`). `localeCompare`
+ * ordena según el idioma, pone `response-*` primero y S3 rechaza la firma con
+ * SignatureDoesNotMatch.
+ */
+function compareByCodePoint(left: string, right: string) {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
+}
+
 function buildCanonicalQuery(params: ReadonlyArray<readonly [string, string]>) {
   return [...params]
     .map(([name, value]) => [encodeRfc3986(name), encodeRfc3986(value)] as const)
     .sort((left, right) =>
-      left[0] === right[0] ? left[1].localeCompare(right[1]) : left[0].localeCompare(right[0])
+      left[0] === right[0]
+        ? compareByCodePoint(left[1], right[1])
+        : compareByCodePoint(left[0], right[0])
     )
     .map(([name, value]) => `${name}=${value}`)
     .join("&");
