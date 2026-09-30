@@ -567,6 +567,15 @@
       "noChecklist": "No checklist attached.",
       "checklistItem": "Item",
       "evidenceTitle": "Evidence",
+      "report": {
+        "title": "Service performed",
+        "items": {
+          "poolCleaning": "Pool cleaning",
+          "chemicalBalance": "Water chemistry balancing",
+          "equipmentCheck": "Pool equipment inspection and maintenance",
+          "filterCleaning": "Filter cleaning"
+        }
+      },
       "noEvidence": "No evidence available.",
       "evidenceAlt": "Evidence",
       "noAccess": "You don't have access to this job.",
@@ -1038,6 +1047,9 @@
         "jobsCount": "{{count}} jobs",
         "capacity": "Capacity {{used}}/{{total}}",
         "scheduledTime": "Scheduled time",
+        "completedAt": "Completed on {{value}}.",
+        "filterCleaned": "The filter was cleaned.",
+        "scheduledTimeHint": "The scheduled time is only a reference for the route order: service is booked per day. The real time is the completion time.",
         "propertyFallback": "Property",
         "saveHint": "Save to apply the job changes.",
         "rangeCount": "{{range}} | {{count}} jobs",
@@ -2727,6 +2739,16 @@
         "helper": "{{count}} active tiers",
         "loading": "Loading service tiers...",
         "empty": "No service tiers configured yet.",
+        "sync": {
+          "title": "Some jobs have a package other than the contracted one",
+          "pending": "They do not match the package in the customer's financial information. Jobs: {{jobs}} · Plans: {{plans}} · Customers affected: {{customers}}.",
+          "hint": "Fixing them gives every job and plan the package contracted by its customer. Customers without a contracted package are left untouched.",
+          "action": "Fix packages",
+          "syncing": "Fixing...",
+          "done": "Done: they now have the package contracted by their customer. Jobs fixed: {{jobs}} · Plans fixed: {{plans}}.",
+          "error": "The packages could not be fixed. Try again.",
+          "loadError": "Could not check whether the packages match the contracted one."
+        },
         "labels": {
           "checklist": "Checklist items",
           "active": "Active tier",
@@ -3574,6 +3596,8 @@
         "checklistClear": "Clear",
         "checklistEmpty": "No checklist assigned for this job.",
         "checklistItem": "Checklist item",
+        "filterCleaned": "The filter was cleaned on this visit",
+        "filterCleanedHint": "Check it only if you cleaned it today. The customer will see it in the report.",
         "notesTitle": "Notes",
         "internalNotes": "Internal notes",
         "internalNotesPlaceholder": "Notes for the admin team.",

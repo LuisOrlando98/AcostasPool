@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { useI18n } from "@/i18n/client";
+import ServiceTierSyncCard from "@/components/settings/ServiceTierSyncCard";
 
 type ChecklistItem = { label?: string; completed?: boolean };
 
@@ -375,6 +376,8 @@ export default function ServiceTiersManager() {
           {t("admin.settings.tiers.actions.add")}
         </button>
       </div>
+
+      <ServiceTierSyncCard />
 
       {errorKey ? (
         <div

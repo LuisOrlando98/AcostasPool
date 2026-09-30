@@ -47,10 +47,9 @@ import { combineDateAndTime } from "@/lib/jobs/scheduling";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
 import { normalizePropertyAddress } from "@/lib/routing/address";
 import {
-  getDefaultServiceTierId,
   getServiceTierChecklist,
-  getServiceTierIdByName,
 } from "@/lib/service-tiers";
+import { resolveCustomerServiceTierId } from "@/lib/customers/service-tier";
 import {
   endOfBusinessDay,
   getBusinessTimeParts,
@@ -69,7 +68,6 @@ import {
 } from "./action-helpers";
 
 const MINUTES_PER_HOUR = 60;
-const STANDARD_TIER_NAME = "Standard";
 
 /**
  * Coordenadas persistidas por el asistente de rutas: si la dirección
@@ -433,8 +431,10 @@ export async function createJob(
   const sortOrder =
     (timeParts?.hour ?? 0) * MINUTES_PER_HOUR + (timeParts?.minute ?? 0);
   const endOfToday = endOfBusinessDay(new Date()) ?? new Date();
-  const resolvedServiceTierId =
-    data.serviceTierId || (await getDefaultServiceTierId());
+  const resolvedServiceTierId = await resolveCustomerServiceTierId(
+    customerId,
+    data.serviceTierId
+  );
   const checklist = await getServiceTierChecklist(resolvedServiceTierId);
 
   const job = await prisma.job.create({
@@ -492,11 +492,10 @@ export async function createServicePlan(
     });
   }
 
-  const resolvedPlanTierId =
-    data.serviceTierId ||
-    (await getServiceTierIdByName(STANDARD_TIER_NAME, { activeOnly: true })) ||
-    (await getServiceTierIdByName(STANDARD_TIER_NAME)) ||
-    (await getDefaultServiceTierId());
+  const resolvedPlanTierId = await resolveCustomerServiceTierId(
+    customerId,
+    data.serviceTierId
+  );
 
   const createdPlan = await prisma.servicePlan.create({
     data: {

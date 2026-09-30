@@ -97,6 +97,8 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
         planId: true,
         notes: true,
         customerNotes: true,
+        completedAt: true,
+        filterCleaned: true,
         checklist: true,
         updatedAt: true,
         // El modal de detalle muestra la galeria completa (id, url, takenAt),
@@ -199,6 +201,7 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
         id: true,
         nombre: true,
         apellidos: true,
+        contractedServiceTierId: true,
         properties: {
           select: { id: true, address: true },
           orderBy: { address: "asc" },
@@ -233,6 +236,8 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
     showScheduledTime: job.plan?.name === CUSTOM_SERVICE_PLAN_NAME,
     notes: job.notes,
     customerNotes: job.customerNotes,
+    completedAt: job.completedAt?.toISOString() ?? null,
+    filterCleaned: job.filterCleaned,
     checklist: Array.isArray(job.checklist)
       ? (job.checklist as Array<{ label?: string; completed?: boolean }>)
       : null,
@@ -394,6 +399,7 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   const customersData = customers.map((customer) => ({
     id: customer.id,
     name: formatCustomerName(customer),
+    contractedServiceTierId: customer.contractedServiceTierId,
     properties: customer.properties.map((property) => ({
       id: property.id,
       address: property.address,

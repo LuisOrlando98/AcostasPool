@@ -20,6 +20,10 @@ import {
   buildTechJobPhotoFileName,
 } from "@/lib/storage/paths";
 import { BUSINESS_TIMEZONE } from "@/lib/timezone";
+import {
+  buildCustomerReportText,
+  getCustomerReportItems,
+} from "@/lib/jobs/customer-report";
 
 export const runtime = "nodejs";
 
@@ -77,6 +81,7 @@ async function sendCompletedJobEmailNow(input: {
   completedAt: Date;
   propertyAddress: string;
   customerLocale: "EN" | "ES";
+  filterCleaned: boolean;
 }) {
   // Without SMTP the notification simply stays QUEUED for the worker (no immediate attempt).
   if (!getMailConfig()) {
@@ -90,7 +95,13 @@ async function sendCompletedJobEmailNow(input: {
     input.completedAt,
     resolveEmailTemplateLocale(input.customerLocale)
   );
+  const serviceSummary = buildCustomerReportText(
+    getCustomerReportItems({ status: "COMPLETED", filterCleaned: input.filterCleaned }),
+    resolveEmailTemplateLocale(input.customerLocale)
+  );
   const rendered = renderEmailTemplate(templates.CUSTOMER_JOB_COMPLETED, {
+    service_summary: serviceSummary,
+    service_summary_html: escapeHtml(serviceSummary),
     customer_name: input.customerName,
     customer_name_html: escapeHtml(input.customerName),
     technician_name: input.technicianName,
@@ -300,6 +311,12 @@ export async function POST(
   if (normalizedChecklist.length > 0) {
     updateData.checklist = normalizedChecklist;
   }
+  // Solo se toca si el formulario lo envía: una subida de fotos posterior
+  // desde otro cliente no debe borrar lo que marcó el técnico.
+  const filterCleanedRaw = formData.get("filterCleaned");
+  if (typeof filterCleanedRaw === "string") {
+    updateData.filterCleaned = filterCleanedRaw === "true";
+  }
   if (typeof internalNotes === "string" && internalNotes.trim()) {
     updateData.notes = internalNotes.trim();
   }
@@ -341,6 +358,10 @@ export async function POST(
         completedAt,
         propertyAddress: job.property.address || "Address not available",
         customerLocale: job.customer.idiomaPreferencia,
+        filterCleaned:
+          typeof filterCleanedRaw === "string"
+            ? filterCleanedRaw === "true"
+            : job.filterCleaned,
       });
 
       if (sentNow) {

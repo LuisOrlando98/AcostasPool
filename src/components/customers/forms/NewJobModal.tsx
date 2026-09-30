@@ -17,6 +17,8 @@ type NewJobModalProps = {
   properties: PropertyOption[];
   technicians: TechnicianOption[];
   tierOptions: ServiceTierOption[];
+  /** Paquete contratado por el cliente: el que aparece preseleccionado. */
+  defaultTierId: string | undefined;
   action: CustomerDetailFormAction;
 };
 
@@ -25,6 +27,7 @@ export default function NewJobModal({
   properties,
   technicians,
   tierOptions,
+  defaultTierId,
   action,
 }: NewJobModalProps) {
   const { t } = useI18n();
@@ -90,6 +93,7 @@ export default function NewJobModal({
             </label>
             <select
               name="serviceTierId"
+              defaultValue={defaultTierId}
               className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
             >
               {tierOptions.map((tier) => (

@@ -567,6 +567,15 @@
       "noChecklist": "No hay checklist asociado.",
       "checklistItem": "Elemento",
       "evidenceTitle": "Evidencias",
+      "report": {
+        "title": "Servicio realizado",
+        "items": {
+          "poolCleaning": "Limpieza de la piscina",
+          "chemicalBalance": "Nivelación química del agua",
+          "equipmentCheck": "Revisión y mantenimiento de equipos de la piscina",
+          "filterCleaning": "Limpieza del filtro"
+        }
+      },
       "noEvidence": "No hay evidencias disponibles.",
       "evidenceAlt": "Evidencia",
       "noAccess": "No tienes acceso a este trabajo.",
@@ -1038,6 +1047,9 @@
         "jobsCount": "{{count}} trabajos",
         "capacity": "Capacidad {{used}}/{{total}}",
         "scheduledTime": "Hora programada",
+        "completedAt": "Completado el {{value}}.",
+        "filterCleaned": "Se limpió el filtro.",
+        "scheduledTimeHint": "La hora programada es solo de referencia para el orden de la ruta: el servicio se agenda por día. La hora real es la de finalización.",
         "propertyFallback": "Propiedad",
         "saveHint": "Guarda para aplicar los cambios del trabajo.",
         "rangeCount": "{{range}} | {{count}} trabajos",
@@ -2727,6 +2739,16 @@
         "helper": "{{count}} paquetes activos",
         "loading": "Cargando paquetes de servicio...",
         "empty": "No hay paquetes configurados.",
+        "sync": {
+          "title": "Hay trabajos con un paquete distinto al contratado",
+          "pending": "No coinciden con el paquete de la información financiera del cliente. Trabajos: {{jobs}} · Planes: {{plans}} · Clientes afectados: {{customers}}.",
+          "hint": "Al corregir, cada trabajo y plan toma el paquete contratado de su cliente. Los clientes sin paquete contratado no se tocan.",
+          "action": "Corregir paquetes",
+          "syncing": "Corrigiendo...",
+          "done": "Listo: ya tienen el paquete contratado por su cliente. Trabajos corregidos: {{jobs}} · Planes corregidos: {{plans}}.",
+          "error": "No se pudieron corregir los paquetes. Inténtalo de nuevo.",
+          "loadError": "No se pudo comprobar si los paquetes coinciden con el contratado."
+        },
         "labels": {
           "checklist": "Checklist",
           "active": "Paquete activo",
@@ -3574,6 +3596,8 @@
         "checklistClear": "Limpiar",
         "checklistEmpty": "No hay checklist asignado.",
         "checklistItem": "Item del checklist",
+        "filterCleaned": "Se limpió el filtro en esta visita",
+        "filterCleanedHint": "Márcalo solo si lo limpiaste hoy. El cliente lo verá en su reporte.",
         "notesTitle": "Notas",
         "internalNotes": "Notas internas",
         "internalNotesPlaceholder": "Notas para el equipo admin.",

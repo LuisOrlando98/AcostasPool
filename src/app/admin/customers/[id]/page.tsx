@@ -253,9 +253,12 @@ export default async function CustomerDetailPage({
 
     return leftIsStandard ? -1 : 1;
   });
+  // Los formularios proponen el paquete contratado por el cliente.
   const recurringPlanDefaultTierId =
+    customer.contractedServiceTierId ??
     recurringPlanTierOptions.find(isStandardTier)?.id ??
     recurringPlanTierOptions[0]?.id;
+  const jobDefaultTierId = customer.contractedServiceTierId ?? tierOptions[0]?.id;
   const serviceTierMap = new Map(
     serviceTiers.map((tier) => [tier.id, tier.name])
   );
@@ -607,6 +610,7 @@ export default async function CustomerDetailPage({
           properties={propertyOptions}
           technicians={technicians}
           tierOptions={tierOptions}
+          defaultTierId={jobDefaultTierId}
           action={createJob}
         />
         <NewPlanModal

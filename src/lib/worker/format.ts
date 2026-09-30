@@ -13,6 +13,11 @@ const DATE_TIME_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: "2-digit",
   minute: "2-digit",
 };
+const DATE_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "2-digit",
+  year: "numeric",
+};
 /** Fecha de ruta de los digests: MM/dd/yyyy. */
 const ROUTE_DATE_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
   month: "2-digit",
@@ -33,6 +38,21 @@ export function formatDateTimeLabel(
     date,
     INTL_LOCALE_BY_TEMPLATE_LOCALE[locale],
     DATE_TIME_LABEL_OPTIONS
+  );
+}
+
+/**
+ * Fecha sin hora para los servicios programados: se agendan por día, así que la
+ * hora guardada es nominal (09:00 por defecto) y no debe llegarle al cliente.
+ */
+export function formatDateLabel(
+  date: Date,
+  locale: EmailTemplateLocale = DEFAULT_TEMPLATE_LOCALE
+): string {
+  return formatInBusinessTimeZone(
+    date,
+    INTL_LOCALE_BY_TEMPLATE_LOCALE[locale],
+    DATE_LABEL_OPTIONS
   );
 }
 

@@ -13,7 +13,15 @@ import {
   type CustomerNotificationEvent,
 } from "@/lib/worker/constants";
 import { renderWorkerTemplate } from "@/lib/worker/email-templates";
-import { DEFAULT_TECHNICIAN_NAME, formatDateTimeLabel } from "@/lib/worker/format";
+import {
+  buildCustomerReportText,
+  getCustomerReportItems,
+} from "@/lib/jobs/customer-report";
+import {
+  DEFAULT_TECHNICIAN_NAME,
+  formatDateLabel,
+  formatDateTimeLabel,
+} from "@/lib/worker/format";
 import { asRecord, readDate, readString } from "@/lib/worker/payload";
 import { isRetryDue } from "@/lib/worker/retry";
 import type { WorkerTaskDeps } from "@/lib/worker/types";
@@ -70,6 +78,8 @@ const NOTIFICATION_JOB_SELECT = {
   customerId: true,
   scheduledDate: true,
   completedAt: true,
+  status: true,
+  filterCleaned: true,
   customer: {
     select: { nombre: true, apellidos: true, email: true, idiomaPreferencia: true },
   },
@@ -171,11 +181,15 @@ async function buildCustomerEmail(
     job.technician?.user.fullName ??
     DEFAULT_TECHNICIAN_NAME;
   const customerName = formatCustomerName(job.customer);
-  const scheduledLabel = formatDateTimeLabel(job.scheduledDate, locale);
+  // Programado: solo la fecha. La hora solo acompaña a un servicio completado.
+  const scheduledLabel = formatDateLabel(job.scheduledDate, locale);
   const completedLabel = formatDateTimeLabel(completedAt, locale);
+  const serviceSummary = buildCustomerReportText(getCustomerReportItems(job), locale);
   const templates = await deps.templates.load(deps.now);
 
   return renderWorkerTemplate(templates, templateId, locale, {
+    service_summary: serviceSummary,
+    service_summary_html: escapeHtml(serviceSummary),
     customer_name: customerName,
     customer_name_html: escapeHtml(customerName),
     scheduled_label: scheduledLabel,

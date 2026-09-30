@@ -40,6 +40,21 @@ function formatDateTime(value: string | null, locale: string) {
   });
 }
 
+/**
+ * Fecha sin hora: los servicios se agendan por día y la hora guardada es
+ * nominal (09:00 por defecto), así que de un servicio programado no se enseña.
+ */
+function formatDate(value: string | null, locale: string) {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return formatInBusinessTimeZone(date, locale, { dateStyle: "short" });
+}
+
 function formatChangeType(changeType: string | null, locale: string) {
   if (!changeType) {
     return null;
@@ -82,12 +97,9 @@ export function getNotificationDetail(
       : {};
 
   const createdAt = formatDateTime(item.createdAt, locale);
-  const scheduledDate = formatDateTime(
-    asString(payload.scheduledDate),
-    locale
-  );
+  const scheduledDate = formatDate(asString(payload.scheduledDate), locale);
   const completedAt = formatDateTime(asString(payload.completedAt), locale);
-  const preferredDate = formatDateTime(asString(payload.preferredDate), locale);
+  const preferredDate = formatDate(asString(payload.preferredDate), locale);
   const requestedAt = formatDateTime(asString(payload.requestedAt), locale);
   const count = asNumber(payload.count);
   const reason = asString(payload.reason);

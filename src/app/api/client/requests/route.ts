@@ -4,10 +4,8 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { createNotification } from "@/lib/notifications/create";
 import { logAuditEvent } from "@/lib/audit/log";
-import {
-  getDefaultServiceTierId,
-  getServiceTierChecklist,
-} from "@/lib/service-tiers";
+import { getServiceTierChecklist } from "@/lib/service-tiers";
+import { resolveCustomerServiceTierId } from "@/lib/customers/service-tier";
 import { combineDateAndTime } from "@/lib/jobs/scheduling";
 import { MIN_BOOKING_LEAD_DAYS, getLeadStartDate, toDateKey } from "@/lib/jobs/capacity";
 import { getBusinessTimeParts } from "@/lib/timezone";
@@ -97,7 +95,8 @@ export async function POST(request: Request) {
     DEFAULT_REQUEST_TIME
   );
 
-  const defaultTierId = await getDefaultServiceTierId();
+  // La solicitud nace con el paquete contratado por el cliente.
+  const defaultTierId = await resolveCustomerServiceTierId(customer.id);
   const checklist = await getServiceTierChecklist(defaultTierId);
 
   const locale = await getRequestLocale();

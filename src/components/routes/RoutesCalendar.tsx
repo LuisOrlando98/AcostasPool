@@ -25,6 +25,7 @@ import {
   BUSINESS_TIMEZONE,
   endOfBusinessDay,
   getBusinessTimeParts,
+  formatInBusinessTimeZone,
   parseBusinessDateInput,
   parseBusinessDateTimeInput,
   startOfBusinessDay,
@@ -47,6 +48,9 @@ type JobItem = {
   showScheduledTime: boolean;
   notes?: string | null;
   customerNotes?: string | null;
+  /** Hora real de finalización (ISO); `scheduledDate` solo lleva la hora nominal. */
+  completedAt?: string | null;
+  filterCleaned?: boolean;
   checklist?: { label?: string; completed?: boolean }[] | null;
   photos: { id: string; url: string; takenAt: string }[];
   customer: { id: string; name: string; email?: string | null; phone?: string | null };
@@ -110,6 +114,8 @@ type Technician = {
 type Customer = {
   id: string;
   name: string;
+  /** Paquete contratado (información financiera): el que proponen los borradores. */
+  contractedServiceTierId: string | null;
   properties: { id: string; address: string }[];
 };
 
@@ -157,6 +163,9 @@ type JobModalState = {
   type: string;
   notes: string;
   customerNotes: string;
+  /** Hora real de finalización (ISO) de un trabajo completado; `null` si no lo está. */
+  completedAt: string | null;
+  filterCleaned: boolean;
   checklist: { label?: string; completed?: boolean }[];
   photos: { id: string; url: string; takenAt: string }[];
   /** Destino del bloque "Mover a" (mismo camino de guardado que soltar la tarjeta). */
@@ -271,6 +280,12 @@ const createDraftId = () => {
   return `draft-${draftIdFallbackCounter}`;
 };
 
+/** Paquete con el que nace el borrador: el contratado por el cliente. */
+const resolveDraftTierId = (
+  customer: Customer | undefined,
+  serviceTiers: ServiceTier[]
+) => customer?.contractedServiceTierId ?? serviceTiers[0]?.id ?? "";
+
 const createDraft = (
   customers: Customer[],
   serviceTiers: ServiceTier[]
@@ -283,7 +298,7 @@ const createDraft = (
     propertyId: firstProperty?.id ?? "",
     technicianId: "",
     scheduledTime: "09:00",
-    serviceTierId: serviceTiers[0]?.id ?? "",
+    serviceTierId: resolveDraftTierId(firstCustomer, serviceTiers),
     serviceType: "WEEKLY_CLEANING",
     priority: "NORMAL",
     type: "ROUTINE",
@@ -1026,6 +1041,8 @@ export default function RoutesCalendar({
       type: job.type,
       notes: job.notes ?? "",
       customerNotes: job.customerNotes ?? "",
+      completedAt: job.status === "COMPLETED" ? (job.completedAt ?? null) : null,
+      filterCleaned: Boolean(job.filterCleaned),
       checklist:
         checklistItems.length > 0
           ? checklistItems
@@ -1065,6 +1082,7 @@ export default function RoutesCalendar({
     updateDraft(draftId, {
       customerId,
       propertyId: customer?.properties[0]?.id ?? "",
+      serviceTierId: resolveDraftTierId(customer, tierOptions),
     });
   };
 
@@ -3831,6 +3849,29 @@ export default function RoutesCalendar({
                                   {t("admin.routes.labels.updateInfo")}
                                 </span>
                               </div>
+                              {jobModal.completedAt ? (
+                                <p
+                                  className="app-callout mt-4 px-4 py-3 text-sm"
+                                  data-tone="success"
+                                  data-testid="job-completed-at"
+                                >
+                                  <span className="font-semibold">
+                                    {t("admin.routes.labels.completedAt", {
+                                      value: formatInBusinessTimeZone(
+                                        jobModal.completedAt,
+                                        locale,
+                                        { dateStyle: "short", timeStyle: "short" }
+                                      ),
+                                    })}
+                                  </span>{" "}
+                                  {jobModal.filterCleaned
+                                    ? t("admin.routes.labels.filterCleaned")
+                                    : null}
+                                  <span className="mt-1 block text-xs">
+                                    {t("admin.routes.labels.scheduledTimeHint")}
+                                  </span>
+                                </p>
+                              ) : null}
                               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                                 <div>
                                   <label

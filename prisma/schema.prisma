@@ -303,6 +303,8 @@ model Job {
   notes                    String?
   customerNotes            String?
   checklist                Json?
+  /// El técnico limpió el filtro en esta visita (punto del reporte al cliente).
+  filterCleaned            Boolean     @default(false)
   planId                   String?
   startedAt                DateTime?   @db.Timestamptz(3)
   completedAt              DateTime?   @db.Timestamptz(3)

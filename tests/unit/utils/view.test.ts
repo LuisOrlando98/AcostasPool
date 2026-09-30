@@ -18,6 +18,10 @@ const fmt = (value: string, locale = "en") =>
     timeStyle: "short",
   });
 
+/** Los servicios se agendan por día: de uno programado solo se enseña la fecha. */
+const fmtDay = (value: string, locale = "en") =>
+  formatInBusinessTimeZone(new Date(value), locale, { dateStyle: "short" });
+
 describe("getNotificationTitle", () => {
   it.each([
     ["JOB_COMPLETED", "notifications.jobCompleted"],
@@ -99,7 +103,7 @@ describe("getNotificationDetail", () => {
           t
         )
       ).toBe(
-        `${fmt(CREATED_AT)} - Green water - 2 visit(s) - manual review - partial schedule - preferred: ${fmt(SCHEDULED_AT)}`
+        `${fmt(CREATED_AT)} - Green water - 2 visit(s) - manual review - partial schedule - preferred: ${fmtDay(SCHEDULED_AT)}`
       );
     });
 
@@ -111,7 +115,7 @@ describe("getNotificationDetail", () => {
           t
         )
       ).toBe(
-        `${fmt(CREATED_AT, "es-MX")} - Green water - 2 visita(s) - revision manual - agenda parcial - preferida: ${fmt(SCHEDULED_AT, "es-MX")}`
+        `${fmt(CREATED_AT, "es-MX")} - Green water - 2 visita(s) - revision manual - agenda parcial - preferida: ${fmtDay(SCHEDULED_AT, "es-MX")}`
       );
     });
 
@@ -142,7 +146,7 @@ describe("getNotificationDetail", () => {
           "en",
           t
         )
-      ).toBe(`${fmt(SCHEDULED_AT)} - 3 visit(s) - manual review`);
+      ).toBe(`${fmtDay(SCHEDULED_AT)} - 3 visit(s) - manual review`);
     });
 
     it("falls back to createdAt without payload", () => {
@@ -168,7 +172,7 @@ describe("getNotificationDetail", () => {
           "en",
           t
         )
-      ).toBe(fmt(SCHEDULED_AT));
+      ).toBe(fmtDay(SCHEDULED_AT));
       expect(
         getNotificationDetail(
           { eventType: "SERVICE_RESCHEDULED", createdAt: CREATED_AT },
@@ -194,10 +198,10 @@ describe("getNotificationDetail", () => {
         payload: { changeType: "RESCHEDULED", scheduledDate: SCHEDULED_AT },
       };
       expect(getNotificationDetail(item, "en", t)).toBe(
-        `Rescheduled - ${fmt(SCHEDULED_AT)}`
+        `Rescheduled - ${fmtDay(SCHEDULED_AT)}`
       );
       expect(getNotificationDetail(item, "es", t)).toBe(
-        `Reprogramado - ${fmt(SCHEDULED_AT, "es")}`
+        `Reprogramado - ${fmtDay(SCHEDULED_AT, "es")}`
       );
     });
 

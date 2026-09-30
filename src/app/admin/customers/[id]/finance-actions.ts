@@ -21,6 +21,10 @@ import {
   updateCustomerFinancialsSchema,
 } from "@/components/customers/forms/schemas";
 import { prisma } from "@/lib/db";
+import {
+  getContractedServiceTierId,
+  syncCustomerServiceTierOnChange,
+} from "@/lib/customers/service-tier";
 import { requireRole } from "@/lib/auth/guards";
 import { sendContractReadyEmail } from "@/lib/contracts/notify";
 import {
@@ -78,6 +82,7 @@ export async function updateCustomerFinancials(
     return failure(CUSTOMER_DETAIL_ERRORS.propertyNotFound);
   }
 
+  const previousTierId = await getContractedServiceTierId(customerId);
   await prisma.customer.update({
     where: { id: customerId },
     data: {
@@ -85,6 +90,8 @@ export async function updateCustomerFinancials(
       paymentMethod: data.paymentMethod,
     },
   });
+  // El paquete contratado manda: si cambia, sus planes y trabajos lo siguen.
+  await syncCustomerServiceTierOnChange(customerId, previousTierId);
 
   if (primaryPropertyId) {
     await prisma.property.update({
@@ -280,10 +287,12 @@ export async function updateContractedPlanAction(
     return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.planRequired));
   }
 
+  const previousTierId = await getContractedServiceTierId(customerId);
   await prisma.customer.update({
     where: { id: customerId },
     data: { contractedServiceTierId },
   });
+  await syncCustomerServiceTierOnChange(customerId, previousTierId);
 
   revalidatePath(customerDetailPath(customerId));
 }

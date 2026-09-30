@@ -123,6 +123,7 @@ export default async function TechJobUploadPage({
               : t("jobs.type.routine"),
           accessInfo,
           checklist: checklistItems,
+          filterCleaned: job.filterCleaned,
           internalNotes: job.notes ?? null,
           customerNotes: job.customerNotes ?? null,
           status: job.status,

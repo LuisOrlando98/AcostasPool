@@ -6,6 +6,11 @@ import { getJobStatusLabel } from "@/lib/constants";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
 import ClientJobEvidenceGallery from "@/components/client/ClientJobEvidenceGallery";
 import { formatInBusinessTimeZone } from "@/lib/timezone";
+import {
+  getCustomerMomentFormat,
+  getCustomerReportItems,
+  getCustomerServiceMoment,
+} from "@/lib/jobs/customer-report";
 
 export default async function ClientJobDetailPage({
   params,
@@ -43,6 +48,9 @@ export default async function ClientJobDetailPage({
         orderBy: { takenAt: "desc" },
       },
       serviceTier: true,
+      customer: {
+        select: { contractedServiceTier: { select: { name: true } } },
+      },
     },
   });
 
@@ -69,7 +77,17 @@ export default async function ClientJobDetailPage({
     EQUIPMENT_CHECK: t("jobs.service.equipmentCheck"),
   };
   const serviceTypeLabel = serviceTypeLabelMap[job.serviceType] ?? job.serviceType;
-  const completedOrScheduledAt = job.completedAt ?? job.scheduledDate;
+  // Programado: solo la fecha. Completado: la hora real de finalización.
+  const serviceMoment = getCustomerServiceMoment(job);
+  const serviceMomentLabel = formatInBusinessTimeZone(
+    serviceMoment.date,
+    locale,
+    getCustomerMomentFormat(serviceMoment)
+  );
+  // El cliente ve el paquete que contrató; el del trabajo es solo el respaldo.
+  const packageName =
+    job.customer.contractedServiceTier?.name ?? job.serviceTier?.name ?? null;
+  const reportItems = getCustomerReportItems(job);
 
   return (
     <AppShell
@@ -84,16 +102,11 @@ export default async function ClientJobDetailPage({
               {t("jobs.detail.serviceTitle")}
             </h2>
             <p className="text-sm text-slate-500">
-              {formatInBusinessTimeZone(job.scheduledDate, locale, {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}{" "}
-              -{" "}
-              {getJobStatusLabel(job.status, t)}
+              {serviceMomentLabel} - {getJobStatusLabel(job.status, t)}
             </p>
-            {job.serviceTier?.name ? (
+            {packageName ? (
               <p className="mt-1 text-xs text-slate-500">
-                {t("jobs.detail.fields.serviceTier")}: {job.serviceTier.name}
+                {t("jobs.detail.fields.serviceTier")}: {packageName}
               </p>
             ) : null}
           </div>
@@ -110,10 +123,7 @@ export default async function ClientJobDetailPage({
               {t("client.home.recent.columns.date")}
             </p>
             <p className="mt-1 text-sm font-semibold text-slate-900">
-              {formatInBusinessTimeZone(completedOrScheduledAt, locale, {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
+              {serviceMomentLabel}
             </p>
           </article>
           <article className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
@@ -137,6 +147,27 @@ export default async function ClientJobDetailPage({
             </p>
           </article>
         </div>
+
+        {reportItems.length > 0 ? (
+          <div
+            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3"
+            data-testid="client-service-report"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800">
+              {t("jobs.detail.report.title")}
+            </p>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {reportItems.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm text-slate-800">
+                  <span aria-hidden="true" className="font-bold text-emerald-700">
+                    ✓
+                  </span>
+                  <span>{t(`jobs.detail.report.items.${item}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {job.customerNotes ? (
           <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">

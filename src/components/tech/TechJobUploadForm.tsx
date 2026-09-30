@@ -64,6 +64,8 @@ type TechJobUploadData = {
   typeLabel: string;
   accessInfo?: string | null;
   checklist: ChecklistItem[];
+  /** El filtro se limpió en esta visita: es un punto del reporte al cliente. */
+  filterCleaned: boolean;
   internalNotes?: string | null;
   customerNotes?: string | null;
   status: string;
@@ -119,6 +121,7 @@ export default function TechJobUploadForm({ job }: { job: TechJobUploadData }) {
   const photosRef = useRef<SelectedPhoto[]>([]);
   const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(job.checklist);
+  const [filterCleaned, setFilterCleaned] = useState(job.filterCleaned);
   const [internalNotes, setInternalNotes] = useState(job.internalNotes ?? "");
   const [customerNotes, setCustomerNotes] = useState(job.customerNotes ?? "");
   const [message, setMessage] = useState<string | null>(null);
@@ -227,6 +230,7 @@ export default function TechJobUploadForm({ job }: { job: TechJobUploadData }) {
     const formData = new FormData();
     uploads.forEach((file) => formData.append("files", file));
     formData.append("checklist", JSON.stringify(checklist));
+    formData.append("filterCleaned", String(filterCleaned));
     if (internalNotes.trim()) {
       formData.append("internalNotes", internalNotes.trim());
     }
@@ -415,6 +419,24 @@ export default function TechJobUploadForm({ job }: { job: TechJobUploadData }) {
             ))
           )}
         </div>
+        <label
+          className="mt-4 flex min-h-11 items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-slate-700"
+          data-testid="tech-filter-cleaned"
+        >
+          <input
+            type="checkbox"
+            checked={filterCleaned}
+            disabled={isCompleted}
+            onChange={(event) => setFilterCleaned(event.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          />
+          <span>
+            <span className="font-semibold">{t("tech.jobs.upload.filterCleaned")}</span>
+            <span className="block text-xs text-slate-500">
+              {t("tech.jobs.upload.filterCleanedHint")}
+            </span>
+          </span>
+        </label>
       </div>
 
       <div className="app-card p-6 shadow-contrast">

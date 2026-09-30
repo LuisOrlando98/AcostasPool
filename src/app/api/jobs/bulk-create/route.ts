@@ -9,6 +9,7 @@ import {
   getDefaultServiceTierId,
   getServiceTierChecklist,
 } from "@/lib/service-tiers";
+import { resolveCustomerServiceTierId } from "@/lib/customers/service-tier";
 import {
   getRouteDayRange,
   queueTechDigestItem,
@@ -386,9 +387,19 @@ export async function POST(request: Request) {
   }
 
   const defaultTierId = await getDefaultServiceTierId();
-  const checklists = await loadChecklists(drafts, defaultTierId);
+  // Sin paquete elegido a mano, el trabajo nace con el contratado por su cliente.
+  const resolvedDrafts = await Promise.all(
+    drafts.map(async (draft) => ({
+      ...draft,
+      serviceTierId: await resolveCustomerServiceTierId(
+        draft.customerId,
+        draft.serviceTierId
+      ),
+    }))
+  );
+  const checklists = await loadChecklists(resolvedDrafts, defaultTierId);
   const endOfToday = endOfBusinessDay(new Date()) ?? new Date();
-  const jobsData = drafts.map((draft) =>
+  const jobsData = resolvedDrafts.map((draft) =>
     buildJobData(draft, date, endOfToday, defaultTierId, checklists)
   );
 
