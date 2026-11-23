@@ -15,6 +15,8 @@ export const CRON_SCHEDULES = {
   /** Mensual: el día 1 se genera el contrato del nuevo periodo. */
   contractRegeneration: "0 5 1 * *",
   stripeReconcile: "0 4 * * *",
+  /** Cada hora: correos de alta de membresía programados y recordatorios. */
+  membershipSetupDispatch: "15 * * * *",
   morningDigest: "30 6 * * *",
   middayDigest: "0 12 * * *",
   eveningDigest: "0 21 * * *",
@@ -52,3 +54,5 @@ export const ROUTE_OPTIMIZE_TIMEOUT_MS = 5 * MS_PER_MINUTE;
 export const CONTRACT_REGENERATE_TIMEOUT_MS = 15 * MS_PER_MINUTE;
 /** Tiempo máximo de espera de la conciliación con Stripe. */
 export const STRIPE_RECONCILE_TIMEOUT_MS = 5 * MS_PER_MINUTE;
+/** Envío de correos de alta de membresía (programados y recordatorios). */
+export const MEMBERSHIP_SETUP_DISPATCH_TIMEOUT_MS = 5 * MS_PER_MINUTE;

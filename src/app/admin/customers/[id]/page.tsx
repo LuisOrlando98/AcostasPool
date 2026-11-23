@@ -14,6 +14,7 @@ import CustomerContractSection, {
 import CustomerFinancialsSection from "@/components/customers/forms/CustomerFinancialsSection";
 import CustomerHeroSection from "@/components/customers/forms/CustomerHeroSection";
 import CustomerMembershipSection, {
+  type MembershipSetupSummary,
   type MembershipPropertySummary,
 } from "@/components/customers/forms/CustomerMembershipSection";
 import CustomerProfileSection from "@/components/customers/forms/CustomerProfileSection";
@@ -38,9 +39,12 @@ import { readPoolCondition } from "@/lib/customers/pool-condition";
 import { computeMembershipFeeCents } from "@/lib/payments/fees";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
 import {
+  addBusinessDays,
   formatBusinessDateInput,
   formatInBusinessTimeZone,
 } from "@/lib/timezone";
+import { nextPaymentDayDate } from "@/lib/payments/membership";
+import { membershipSetupPayLink } from "@/lib/payments/membership-setup";
 import {
   createJob,
   createProperty,
@@ -56,6 +60,9 @@ import {
 import {
   applyMembershipFeeAction,
   cancelMembershipAction,
+  cancelMembershipSetupAction,
+  createMembershipSetupAction,
+  resendMembershipSetupAction,
   generateServiceContract,
   sendServiceStartAction,
   signServiceContractInPerson,
@@ -82,6 +89,10 @@ const FEEDBACK_MESSAGE_KEYS: Record<string, string> = {
   "property-deleted": "admin.customers.feedback.propertyDeleted",
   "job-created": "admin.customers.feedback.jobCreated",
   "plan-created": "admin.customers.feedback.planCreated",
+  "membership-card-saved": "admin.customers.feedback.membershipCardSaved",
+  "membership-checkout-cancelled": "admin.customers.feedback.membershipCheckoutCancelled",
+  "membership-checkout-failed": "admin.customers.feedback.membershipCheckoutFailed",
+  "membership-already-active": "admin.customers.feedback.membershipAlreadyActive",
 };
 
 /**
@@ -194,6 +205,10 @@ export default async function CustomerDetailPage({
           },
         },
         memberships: { orderBy: { createdAt: "desc" } },
+        membershipSetups: {
+          where: { status: { in: ["PENDING", "SENT"] } },
+          orderBy: { createdAt: "desc" },
+        },
       },
     }),
     prisma.technician.findMany({
@@ -421,13 +436,46 @@ export default async function CustomerDetailPage({
   const latestContract = latestContractRecord
     ? toContractSummary(latestContractRecord)
     : null;
-  const draftContractId =
-    latestContractRecord?.status === DRAFT_CONTRACT_STATUS
-      ? latestContractRecord.id
-      : null;
   const contractHistory = customer.serviceContracts
     .slice(1, 1 + CONTRACT_HISTORY_SIZE)
     .map(toContractSummary);
+
+  // Alta de autopago configurada pero sin tarjeta aun (solo si no hay membresia viva).
+  const pendingSetupRecord = activeMembership
+    ? null
+    : (customer.membershipSetups.find(
+        (setup) => setup.propertyId === primaryProperty?.id
+      ) ?? null);
+  const setupNow = new Date();
+  const pendingSetup: MembershipSetupSummary | null = pendingSetupRecord
+    ? {
+        id: pendingSetupRecord.id,
+        status: pendingSetupRecord.status === "SENT" ? "SENT" : "PENDING",
+        delivery: pendingSetupRecord.delivery,
+        totalCents: pendingSetupRecord.totalAmountCents,
+        firstChargeLabel: formatInBusinessTimeZone(pendingSetupRecord.firstChargeOn, locale, {
+          dateStyle: "long",
+        }),
+        firstChargeIsPast: pendingSetupRecord.firstChargeOn.getTime() <= setupNow.getTime(),
+        scheduledSendLabel: pendingSetupRecord.scheduledSendAt
+          ? formatInBusinessTimeZone(pendingSetupRecord.scheduledSendAt, locale, {
+              dateStyle: "long",
+            })
+          : null,
+        sentLabel: pendingSetupRecord.sentAt
+          ? formatInBusinessTimeZone(pendingSetupRecord.sentAt, locale, { dateStyle: "long" })
+          : null,
+        reminderCount: pendingSetupRecord.reminderCount,
+        payLink: membershipSetupPayLink(pendingSetupRecord.token),
+      }
+    : null;
+  const defaultFirstChargeDate = formatBusinessDateInput(
+    nextPaymentDayDate(primaryProperty?.paymentDay) ?? addBusinessDays(setupNow, 1) ?? setupNow
+  );
+  const todayDate = formatBusinessDateInput(setupNow);
+  const hasPendingContract =
+    latestContractRecord?.status === DRAFT_CONTRACT_STATUS ||
+    latestContractRecord?.status === "SENT";
 
   return (
     <AppShell
@@ -504,16 +552,22 @@ export default async function CustomerDetailPage({
               customerName={customerName}
               property={membershipProperty}
               membership={activeMembership}
-              draftContractId={draftContractId}
+              pendingSetup={pendingSetup}
+              hasPendingContract={hasPendingContract}
+              customerHasEmail={hasCustomerEmail}
               currentPlanId={customer.contractedServiceTierId}
               currentPlanName={customer.contractedServiceTier?.name ?? null}
               planOptions={tierOptions}
               feeBreakdown={sendStartFeeBreakdown}
+              defaultFirstChargeDate={defaultFirstChargeDate}
+              todayDate={todayDate}
               formatCurrency={formatCurrency}
               cancelAction={cancelMembershipAction}
               applyFeeAction={applyMembershipFeeAction}
               updatePlanAction={updateContractedPlanAction}
-              sendAction={sendServiceStartAction}
+              createSetupAction={createMembershipSetupAction}
+              resendSetupAction={resendMembershipSetupAction}
+              cancelSetupAction={cancelMembershipSetupAction}
             />
 
             <div className="min-w-0 2xl:col-span-2">

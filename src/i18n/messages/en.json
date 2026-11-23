@@ -1461,7 +1461,11 @@
         "contractSigned": "Contract signed successfully.",
         "contractGenerateFailed": "Could not generate the contract: {{error}}",
         "contractSendFailed": "Could not send the contract: {{error}}",
-        "contractSignFailed": "Could not save the signature: {{error}}"
+        "contractSignFailed": "Could not save the signature: {{error}}",
+        "membershipCardSaved": "Card saved. Autopay becomes active as soon as Stripe confirms it.",
+        "membershipCheckoutCancelled": "In-person payment was cancelled. The setup is still saved.",
+        "membershipCheckoutFailed": "Could not open the payment page. Check the Stripe configuration and try again.",
+        "membershipAlreadyActive": "This property already has an active autopay membership."
       },
       "assignments": {
         "kicker": "Weekly routes",
@@ -1748,7 +1752,52 @@
           "sendSetupLink": "Or open the payment page directly (in-person)",
           "sendStartEmail": "Send service start email",
           "breakdown": "Service {{service}} + processing fee {{fee}}",
-          "addFee": "Add 3% processing fee",
+          "addFee": "Add processing fee (2.9% + $0.30)",
+          "configure": "Set up membership",
+          "setup": {
+            "kicker": "Autopay",
+            "title": "Set up membership",
+            "firstChargeLabel": "First charge date",
+            "firstChargeHint": "Prefilled with the payment day on file; you can change it. Billing repeats monthly on that date. If you pick today, the card is charged on activation.",
+            "deliveryLabel": "How the card is collected",
+            "emailNow": "Send email now",
+            "emailNowHint": "The customer gets a secure link (no login needed) to save their card.",
+            "emailScheduled": "Schedule email",
+            "emailScheduledHint": "The setup is saved and the email goes out automatically on the day you choose.",
+            "inPerson": "In person",
+            "inPersonHint": "Opens the secure payment page right here so the customer can save their card; the first charge stays scheduled.",
+            "sendDateLabel": "Email send date",
+            "noEmail": "This customer has no email: only in-person setup is available.",
+            "contractPendingNote": "The service contract is pending signature. It does not block billing: the customer can sign it from their portal.",
+            "submitEmail": "Save and send email",
+            "submitSchedule": "Save and schedule",
+            "submitInPerson": "Save and open payment",
+            "submitting": "Saving...",
+            "errors": {
+              "generic": "Could not save the setup. Please try again.",
+              "emailRequired": "The customer needs an email address to receive the link.",
+              "firstChargeInvalid": "Choose a valid first charge date.",
+              "sendDateInvalid": "Choose a valid email send date."
+            }
+          },
+          "pending": {
+            "title": "Setup pending",
+            "statusPending": "Email not sent yet.",
+            "statusScheduled": "Email scheduled for {{date}}.",
+            "statusInPerson": "Set up for in-person card collection.",
+            "statusSent": "Email sent on {{date}}; the customer hasn't saved a card yet.",
+            "reminders": "Reminders sent: {{count}} (automatic after 3 and 7 days).",
+            "firstCharge": "First charge: {{date}}.",
+            "firstChargeNow": "First charge: when the card is activated.",
+            "chargeInPerson": "Collect card in person",
+            "sendNow": "Send email now",
+            "resend": "Resend email",
+            "resending": "Sending...",
+            "openLink": "Open payment link",
+            "reconfigure": "Reconfigure",
+            "cancel": "Cancel setup",
+            "canceling": "Canceling..."
+          },
           "errors": {
             "generic": "Something went wrong. Please try again.",
             "feeFailed": "Could not add the fee to this membership. Please try again."
@@ -1762,7 +1811,7 @@
           "planSaved": "Plan set to {{plan}}.",
           "financialsLabel": "Monthly pricing",
           "baseService": "Service price",
-          "fee": "Processing fee (3%)",
+          "fee": "Processing fee (2.9% + $0.30)",
           "total": "Total monthly",
           "noPrice": "Set a service price on the primary property before sending.",
           "paymentDay": "First charge is scheduled for day {{day}} of the month.",
@@ -3136,6 +3185,39 @@
       }
     }
   },
+  "pay": {
+    "membership": {
+      "title": "Hi {{name}}, activate your autopay",
+      "subtitle": "Pool service at {{address}}. Save your card once and the monthly payment takes care of itself.",
+      "service": "Monthly service",
+      "fee": "Processing fee ({{percent}})",
+      "total": "Total monthly",
+      "perMonth": "month",
+      "firstCharge": "First charge: {{date}}. Then monthly on that date.",
+      "firstChargeNow": "The first charge happens when you save your card; then monthly.",
+      "contractPending": "Your service contract is pending signature. You don't need to sign it now to activate payment.",
+      "contractPendingLink": "Sign it in my portal",
+      "consent": "By continuing you authorize AcostasPool to charge the monthly total to your card until you or AcostasPool cancel the service. You can cancel anytime.",
+      "continue": "Continue to secure payment",
+      "secureNote": "Payments are processed by Stripe. AcostasPool never sees or stores your card details.",
+      "footer": "AcostasPool - Questions? Reply to the email you received.",
+      "feedback": {
+        "cancelled": "The payment wasn't completed. You can try again whenever you like.",
+        "error": "We couldn't open the payment page. Try again or contact AcostasPool."
+      },
+      "success": {
+        "kicker": "All set",
+        "title": "Card saved",
+        "body": "Your autopay of {{amount}} per month is active. The first charge will be on {{date}}.",
+        "bodyNow": "Your autopay of {{amount}} per month is active. The first charge happens today.",
+        "portal": "Go to my portal"
+      },
+      "invalid": {
+        "title": "This link is no longer valid",
+        "body": "Links expire after {{days}} days or when the team generates a new one. Ask AcostasPool to send it again."
+      }
+    }
+  },
   "offline": {
     "kicker": "Offline",
     "title": "No internet connection",
@@ -3432,7 +3514,8 @@
         "total": "{{count}} total",
         "empty": "No invoices yet.",
         "viewPdf": "View PDF",
-        "payNow": "Pay now"
+        "payNow": "Pay now",
+        "cardTotal": "Pay online: {{total}} (includes {{fee}} card processing fee)"
       },
       "membership": {
         "title": "Autopay membership",
@@ -3487,7 +3570,7 @@
         "title": "Set up automatic monthly billing",
         "subtitle": "For {{address}}. You'll enter your card on Stripe's secure page - we never see or store your card details.",
         "service": "Service",
-        "fee": "Processing fee ({{percent}}%)",
+        "fee": "Processing fee ({{percent}})",
         "total": "Total",
         "consent": "By continuing, you authorize AcostasPool to charge this amount automatically every month. This stays active until you or AcostasPool cancel it - you can cancel anytime from your portal.",
         "continue": "Continue to secure payment"

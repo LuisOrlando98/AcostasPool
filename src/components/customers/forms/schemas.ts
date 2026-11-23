@@ -402,3 +402,16 @@ export const applyMembershipFeeSchema = z.object({
   membershipId: hiddenId(),
   customerId: hiddenId(),
 });
+
+export const createMembershipSetupSchema = z.object({
+  customerId: hiddenId(),
+  propertyId: hiddenId(),
+  firstChargeOn: textField(),
+  delivery: textField(),
+  sendDate: textField(),
+});
+
+export const membershipSetupSchema = z.object({
+  setupId: hiddenId(),
+  customerId: hiddenId(),
+});

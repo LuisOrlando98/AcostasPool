@@ -1,7 +1,11 @@
 import { getStripeClient } from "@/lib/stripe/client";
 import { prisma } from "@/lib/db";
 import { toCents } from "@/lib/payments/service";
-import { computeMembershipFeeCents, MEMBERSHIP_TRANSACTION_FEE_PERCENT } from "@/lib/payments/fees";
+import {
+  CARD_FEE_LABEL,
+  computeCardProcessingFeeCents,
+  computeMembershipFeeCents,
+} from "@/lib/payments/fees";
 import { nextPaymentDayDate } from "@/lib/payments/membership";
 import { getPublicAppUrl } from "@/lib/app-url";
 
@@ -38,7 +42,10 @@ async function ensureStripeCustomerId(customer: {
 export async function createInvoiceCheckoutSession(invoiceId: string) {
   const invoice = await prisma.invoice.findUnique({
     where: { id: invoiceId },
-    include: { customer: true },
+    include: {
+      customer: true,
+      payments: { select: { amountCents: true } },
+    },
   });
   if (!invoice) {
     throw new Error("Invoice not found");
@@ -47,9 +54,26 @@ export async function createInvoiceCheckoutSession(invoiceId: string) {
     throw new Error("Invoice already paid");
   }
 
+  // Charge only what is still owed (manual partial payments may exist).
+  const paidSoFarCents = invoice.payments.reduce(
+    (sum, payment) => sum + payment.amountCents,
+    0
+  );
+  const balanceCents = toCents(Number(invoice.total)) - paidSoFarCents;
+  if (balanceCents <= 0) {
+    throw new Error("Invoice has no outstanding balance");
+  }
+  const { baseCents, feeCents } = computeCardProcessingFeeCents(balanceCents);
+
   const stripeCustomerId = await ensureStripeCustomerId(invoice.customer);
   const stripe = getStripeClient();
   const appUrl = baseAppUrl();
+
+  const metadata: Record<string, string> = {
+    invoiceId,
+    baseAmountCents: String(baseCents),
+    feeAmountCents: String(feeCents),
+  };
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -58,13 +82,24 @@ export async function createInvoiceCheckoutSession(invoiceId: string) {
       {
         price_data: {
           currency: "usd",
-          unit_amount: toCents(Number(invoice.total)),
+          unit_amount: baseCents,
           product_data: { name: `AcostasPool - Invoice ${invoice.number}` },
         },
         quantity: 1,
       },
+      {
+        price_data: {
+          currency: "usd",
+          unit_amount: feeCents,
+          product_data: {
+            name: `Card processing fee (${CARD_FEE_LABEL})`,
+          },
+        },
+        quantity: 1,
+      },
     ],
-    metadata: { invoiceId },
+    metadata,
+    payment_intent_data: { metadata },
     success_url: `${appUrl}/client/invoices?payment=success`,
     cancel_url: `${appUrl}/client/invoices?payment=cancelled`,
   });
@@ -85,12 +120,32 @@ type MembershipCheckoutInput = {
   customerId: string;
   propertyId: string;
   baseAmountCents: number;
+  /** Día del mes del primer cobro; se ignora si llega `firstChargeOn`. */
   paymentDay?: number | null;
+  /**
+   * Fecha exacta del primer cobro (alta configurada desde la ficha). Si ya pasó
+   * o es inminente, la tarjeta se cobra al activar.
+   */
+  firstChargeOn?: Date | null;
+  /** Configuración de alta que origina este checkout; el webhook la marca completa. */
+  membershipSetupId?: string | null;
   authorizedVia: "PORTAL" | "IN_PERSON_ADMIN";
   authorizedByUserId?: string | null;
   authorizedIp?: string | null;
   authorizedUserAgent?: string | null;
+  successUrl?: string;
+  cancelUrl?: string;
 };
+
+/** Stripe exige `trial_end` en el futuro; por debajo de este margen se cobra ya. */
+const MIN_TRIAL_LEAD_MS = 5 * 60 * 1000;
+
+function resolveMembershipTrialEnd(input: MembershipCheckoutInput): Date | null {
+  if (input.firstChargeOn) {
+    return input.firstChargeOn.getTime() - Date.now() > MIN_TRIAL_LEAD_MS ? input.firstChargeOn : null;
+  }
+  return nextPaymentDayDate(input.paymentDay);
+}
 
 export async function createMembershipCheckoutSession(
   input: MembershipCheckoutInput
@@ -116,9 +171,10 @@ export async function createMembershipCheckoutSession(
     authorizedUserAgent: input.authorizedUserAgent ?? "",
     baseAmountCents: String(baseCents),
     feeAmountCents: String(feeCents),
+    membershipSetupId: input.membershipSetupId ?? "",
   };
 
-  const trialEnd = nextPaymentDayDate(input.paymentDay);
+  const trialEnd = resolveMembershipTrialEnd(input);
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
@@ -139,7 +195,7 @@ export async function createMembershipCheckoutSession(
           unit_amount: feeCents,
           recurring: { interval: "month" },
           product_data: {
-            name: `Payment processing fee (${MEMBERSHIP_TRANSACTION_FEE_PERCENT}%)`,
+            name: `Payment processing fee (${CARD_FEE_LABEL})`,
           },
         },
         quantity: 1,
@@ -150,13 +206,15 @@ export async function createMembershipCheckoutSession(
       metadata,
       ...(trialEnd ? { trial_end: Math.floor(trialEnd.getTime() / 1000) } : {}),
     },
-    success_url: `${appUrl}/client/invoices?membership=success`,
-    cancel_url: `${appUrl}/client/membership/activate?propertyId=${input.propertyId}&membership=cancelled`,
+    success_url: input.successUrl ?? `${appUrl}/client/invoices?membership=success`,
+    cancel_url:
+      input.cancelUrl ??
+      `${appUrl}/client/membership/activate?propertyId=${input.propertyId}&membership=cancelled`,
   });
 
   if (!session.url) {
     throw new Error("Stripe did not return a checkout URL");
   }
 
-  return session.url;
+  return { url: session.url, sessionId: session.id };
 }

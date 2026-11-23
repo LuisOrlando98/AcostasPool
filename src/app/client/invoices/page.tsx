@@ -12,6 +12,20 @@ import { cancelMembership } from "@/lib/payments/cancel";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
 import { formatCurrency } from "@/lib/format/currency";
 import { getInvoiceStatusLabel } from "@/lib/invoices/status-label";
+import { computeCardProcessingFeeCents } from "@/lib/payments/fees";
+import { toCents } from "@/lib/payments/service";
+
+/** What paying the invoice online will charge: outstanding balance + card fee. */
+function onlinePaymentBreakdown(invoice: {
+  total: { toNumber: () => number };
+  payments: { amountCents: number }[];
+}) {
+  const paidSoFarCents = invoice.payments.reduce(
+    (sum, payment) => sum + payment.amountCents,
+    0
+  );
+  return computeCardProcessingFeeCents(toCents(invoice.total.toNumber()) - paidSoFarCents);
+}
 
 async function cancelMembershipAction(formData: FormData) {
   "use server";
@@ -51,7 +65,10 @@ export default async function ClientInvoicesPage({
   const customer = await prisma.customer.findUnique({
     where: { userId: session.sub },
     select: {
-      invoices: { orderBy: { createdAt: "desc" } },
+      invoices: {
+        orderBy: { createdAt: "desc" },
+        include: { payments: { select: { amountCents: true } } },
+      },
       properties: {
         select: { id: true, name: true, address: true, servicePrice: true },
       },
@@ -161,6 +178,19 @@ export default async function ClientInvoicesPage({
                   >
                     {getInvoiceStatusLabel(invoice.status, t)}
                   </span>
+                  {invoice.status !== "PAID"
+                    ? (() => {
+                        const online = onlinePaymentBreakdown(invoice);
+                        return online.totalCents > 0 ? (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {t("client.invoices.list.cardTotal", {
+                              total: formatCurrency(online.totalCents / 100, locale),
+                              fee: formatCurrency(online.feeCents / 100, locale),
+                            })}
+                          </p>
+                        ) : null;
+                      })()
+                    : null}
                 </div>
                 <div className="flex items-center gap-3">
                   {invoice.pdfUrl ? (

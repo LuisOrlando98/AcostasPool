@@ -1,5 +1,9 @@
 import type { EnvSource } from "@/lib/config/env";
-import { triggerContractRegeneration, triggerStripeReconcile } from "@/lib/worker/billing";
+import {
+  triggerContractRegeneration,
+  triggerMembershipSetupDispatch,
+  triggerStripeReconcile,
+} from "@/lib/worker/billing";
 import { CRON_SCHEDULES } from "@/lib/worker/constants";
 import { processCustomerNotifications } from "@/lib/worker/customer-notifications";
 import { createEmailTemplateSource } from "@/lib/worker/email-templates";
@@ -26,6 +30,7 @@ export const TASK_NAMES = {
   routeAssistantAutoOptimize: "route-assistant-auto",
   contractRegeneration: "contract-regen",
   stripeReconcile: "stripe-reconcile",
+  membershipSetupDispatch: "membership-setup-dispatch",
   morningDigest: "morning-digest",
   middayDigest: "midday-digest",
   eveningDigest: "evening-digest",
@@ -67,6 +72,11 @@ export function buildWorkerTasks(context: WorkerContext): readonly WorkerTask[] 
       name: TASK_NAMES.stripeReconcile,
       schedule: CRON_SCHEDULES.stripeReconcile,
       run: () => triggerStripeReconcile({ env, logger, fetchImpl }),
+    },
+    {
+      name: TASK_NAMES.membershipSetupDispatch,
+      schedule: CRON_SCHEDULES.membershipSetupDispatch,
+      run: () => triggerMembershipSetupDispatch({ env, logger, fetchImpl }),
     },
     {
       name: TASK_NAMES.morningDigest,

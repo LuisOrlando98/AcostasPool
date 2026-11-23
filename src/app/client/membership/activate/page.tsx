@@ -4,7 +4,7 @@ import ClientContractSignForm from "@/components/contracts/ClientContractSignFor
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth/guards";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
-import { computeMembershipFeeCents, MEMBERSHIP_TRANSACTION_FEE_PERCENT } from "@/lib/payments/fees";
+import { CARD_FEE_LABEL, computeMembershipFeeCents } from "@/lib/payments/fees";
 
 type PageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -145,7 +145,7 @@ export default async function MembershipActivatePage({ searchParams }: PageProps
             <div className="mt-1.5 flex items-center justify-between text-sm text-slate-600">
               <span>
                 {t("client.membershipActivate.payStep.fee", {
-                  percent: String(MEMBERSHIP_TRANSACTION_FEE_PERCENT),
+                  percent: CARD_FEE_LABEL,
                 })}
               </span>
               <span>{currencyFormatter.format(feeCents / 100)}</span>

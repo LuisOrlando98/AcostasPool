@@ -118,6 +118,19 @@ enum MembershipStatus {
   INCOMPLETE
 }
 
+/// Alta de membresía configurada por el equipo antes de que el cliente guarde la tarjeta.
+enum MembershipSetupStatus {
+  PENDING
+  SENT
+  COMPLETED
+  CANCELED
+}
+
+enum MembershipSetupDelivery {
+  EMAIL
+  IN_PERSON
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -195,6 +208,7 @@ model Customer {
   serviceContracts      ServiceContract[]
   payments              Payment[]
   memberships           Membership[]
+  membershipSetups      MembershipSetup[]
 
   @@index([email])
 }
@@ -239,6 +253,7 @@ model Property {
   servicePlans     ServicePlan[]
   serviceContracts ServiceContract[]
   memberships      Membership[]
+  membershipSetups MembershipSetup[]
 
   @@index([customerId])
 }
@@ -480,9 +495,46 @@ model Membership {
   customer Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
   property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   payments Payment[]
+  setup    MembershipSetup?
 
   @@index([customerId])
   @@index([status])
+}
+
+/// Configuración de autopago creada desde la ficha del cliente. Existe desde que el
+/// equipo la configura (antes de que Stripe confirme nada) para que se vea su
+/// estado, se pueda reenviar o programar el correo y cobrar en persona.
+model MembershipSetup {
+  id                      String                  @id @default(cuid())
+  customerId              String
+  propertyId              String
+  membershipId            String?                 @unique
+  baseAmountCents         Int
+  feeAmountCents          Int
+  totalAmountCents        Int
+  /// Fecha del primer cobro (9:00 en la zona horaria del negocio); después cada mes.
+  firstChargeOn           DateTime                @db.Timestamptz(3)
+  delivery                MembershipSetupDelivery
+  /// Solo EMAIL: cuándo enviar el correo. Null = enviar al crearla.
+  scheduledSendAt         DateTime?               @db.Timestamptz(3)
+  sentAt                  DateTime?               @db.Timestamptz(3)
+  reminderCount           Int                     @default(0)
+  lastReminderAt          DateTime?               @db.Timestamptz(3)
+  token                   String                  @unique
+  tokenExpiresAt          DateTime                @db.Timestamptz(3)
+  status                  MembershipSetupStatus   @default(PENDING)
+  stripeCheckoutSessionId String?
+  createdByUserId         String?
+  createdAt               DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
+
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  property   Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  membership Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([propertyId, status])
+  @@index([status, scheduledSendAt])
 }
 
 model StripeWebhookEvent {

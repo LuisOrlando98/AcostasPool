@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getStripeClient } from "@/lib/stripe/client";
 import { recordPayment, markInvoicePaid } from "@/lib/payments/service";
 import { mapStripeSubscriptionStatus, subscriptionPeriod } from "@/lib/payments/membership";
+import { completeMembershipSetup } from "@/lib/payments/membership-setup";
 import { createNotification } from "@/lib/notifications/create";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
 
@@ -81,14 +82,18 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
       ? baseAmountCents + feeAmountCents
       : (servicePrice?.unit_amount ?? 0);
 
+    const membershipSetupId = metadata.membershipSetupId || null;
     const existing = await prisma.membership.findUnique({
       where: { stripeSubscriptionId: subscriptionId },
     });
     if (existing) {
+      if (membershipSetupId) {
+        await completeMembershipSetup(membershipSetupId, existing.id);
+      }
       return;
     }
 
-    await prisma.membership.create({
+    const created = await prisma.membership.create({
       data: {
         customerId,
         propertyId,
@@ -108,6 +113,9 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         authorizedUserAgent: metadata.authorizedUserAgent || null,
       },
     });
+    if (membershipSetupId) {
+      await completeMembershipSetup(membershipSetupId, created.id);
+    }
     revalidateAttentionPaths(customerId);
   }
 }

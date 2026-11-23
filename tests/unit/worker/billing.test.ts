@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTRACT_REGENERATE_PATH,
+  MEMBERSHIP_SETUP_DISPATCH_PATH,
   STRIPE_RECONCILE_PATH,
   triggerContractRegeneration,
+  triggerMembershipSetupDispatch,
   triggerStripeReconcile,
   type BillingTriggerDeps,
 } from "@/lib/worker/billing";
@@ -43,6 +45,12 @@ describe.each([
     path: STRIPE_RECONCILE_PATH,
     trigger: triggerStripeReconcile,
     body: { ok: true, checkedCount: 3, correctedCount: 0 },
+  },
+  {
+    label: "membership setup dispatch",
+    path: MEMBERSHIP_SETUP_DISPATCH_PATH,
+    trigger: triggerMembershipSetupDispatch,
+    body: { ok: true, scheduledSent: 1, remindersSent: 2, closed: 0, failed: 0 },
   },
 ])("$label", ({ label, path, trigger, body }) => {
   it("posts to its internal endpoint with the shared secret and logs the response", async () => {

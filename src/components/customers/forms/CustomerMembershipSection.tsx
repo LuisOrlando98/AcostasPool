@@ -1,7 +1,9 @@
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import FormSubmitButton from "@/components/ui/FormSubmitButton";
 import InlineActionButton from "@/components/customers/InlineActionButton";
-import SendServiceStartModal from "@/components/customers/SendServiceStartModal";
+import MembershipSetupModal, {
+  type MembershipSetupActionResult,
+} from "@/components/customers/MembershipSetupModal";
 import type { ServiceTierOption, Translator } from "./types";
 
 export type MembershipFeeBreakdown = {
@@ -26,6 +28,20 @@ export type MembershipPropertySummary = {
   servicePrice: number | null;
 };
 
+/** Alta configurada pero aún sin tarjeta guardada (PENDING o SENT). */
+export type MembershipSetupSummary = {
+  id: string;
+  status: "PENDING" | "SENT";
+  delivery: "EMAIL" | "IN_PERSON";
+  totalCents: number;
+  firstChargeLabel: string;
+  firstChargeIsPast: boolean;
+  scheduledSendLabel: string | null;
+  sentLabel: string | null;
+  reminderCount: number;
+  payLink: string;
+};
+
 /** Acción invocada desde el cliente: devuelve el mensaje ya traducido. */
 type InlineAction = (formData: FormData) => Promise<{ error?: string } | undefined>;
 
@@ -35,16 +51,22 @@ type CustomerMembershipSectionProps = {
   customerName: string;
   property: MembershipPropertySummary | null;
   membership: MembershipSummary | null;
-  draftContractId: string | null;
+  pendingSetup: MembershipSetupSummary | null;
+  hasPendingContract: boolean;
+  customerHasEmail: boolean;
   currentPlanId: string | null;
   currentPlanName: string | null;
   planOptions: ServiceTierOption[];
   feeBreakdown: MembershipFeeBreakdown | null;
+  defaultFirstChargeDate: string;
+  todayDate: string;
   formatCurrency: (value: number) => string;
   cancelAction: (formData: FormData) => Promise<void>;
   applyFeeAction: InlineAction;
   updatePlanAction: InlineAction;
-  sendAction: InlineAction;
+  createSetupAction: (formData: FormData) => Promise<MembershipSetupActionResult>;
+  resendSetupAction: InlineAction;
+  cancelSetupAction: InlineAction;
 };
 
 const CENTS_PER_UNIT = 100;
@@ -55,18 +77,64 @@ export default function CustomerMembershipSection({
   customerName,
   property,
   membership,
-  draftContractId,
+  pendingSetup,
+  hasPendingContract,
+  customerHasEmail,
   currentPlanId,
   currentPlanName,
   planOptions,
   feeBreakdown,
+  defaultFirstChargeDate,
+  todayDate,
   formatCurrency,
   cancelAction,
   applyFeeAction,
   updatePlanAction,
-  sendAction,
+  createSetupAction,
+  resendSetupAction,
+  cancelSetupAction,
 }: CustomerMembershipSectionProps) {
   const hasBillableProperty = Boolean(property && property.servicePrice != null);
+
+  const setupModal = (triggerLabel: string, triggerClassName: string) =>
+    property ? (
+      <MembershipSetupModal
+        customerId={customerId}
+        customerName={customerName}
+        propertyId={property.id}
+        propertyLabel={property.label}
+        currentPlanId={currentPlanId}
+        currentPlanName={currentPlanName}
+        planOptions={planOptions}
+        feeBreakdown={feeBreakdown}
+        defaultFirstChargeDate={defaultFirstChargeDate}
+        todayDate={todayDate}
+        customerHasEmail={customerHasEmail}
+        hasPendingContract={hasPendingContract}
+        triggerLabel={triggerLabel}
+        triggerClassName={triggerClassName}
+        updatePlanAction={updatePlanAction}
+        createAction={createSetupAction}
+      />
+    ) : null;
+
+  const pendingStatusLabel = (setup: MembershipSetupSummary) => {
+    if (setup.status === "SENT") {
+      return t("admin.customers.detail.membership.pending.statusSent", {
+        date: setup.sentLabel ?? "",
+      });
+    }
+    if (setup.scheduledSendLabel) {
+      return t("admin.customers.detail.membership.pending.statusScheduled", {
+        date: setup.scheduledSendLabel,
+      });
+    }
+    return t(
+      setup.delivery === "IN_PERSON"
+        ? "admin.customers.detail.membership.pending.statusInPerson"
+        : "admin.customers.detail.membership.pending.statusPending"
+    );
+  };
 
   return (
     <div className="min-w-0">
@@ -138,37 +206,90 @@ export default function CustomerMembershipSection({
               </div>
             ) : null}
           </div>
+        ) : pendingSetup ? (
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span
+                className="app-chip px-2.5 py-0.5 text-[11px] font-semibold"
+                data-tone={pendingSetup.status === "SENT" ? "info" : "warning"}
+              >
+                {t("admin.customers.detail.membership.pending.title")}
+              </span>
+              <p className="text-sm font-semibold text-slate-900">
+                {formatCurrency(pendingSetup.totalCents / CENTS_PER_UNIT)}
+                /{t("client.invoices.membership.perMonth")}
+              </p>
+            </div>
+            <ul className="mt-3 space-y-1 text-xs text-slate-600">
+              <li>{pendingStatusLabel(pendingSetup)}</li>
+              {pendingSetup.status === "SENT" && pendingSetup.reminderCount > 0 ? (
+                <li>
+                  {t("admin.customers.detail.membership.pending.reminders", {
+                    count: String(pendingSetup.reminderCount),
+                  })}
+                </li>
+              ) : null}
+              <li>
+                {pendingSetup.firstChargeIsPast
+                  ? t("admin.customers.detail.membership.pending.firstChargeNow")
+                  : t("admin.customers.detail.membership.pending.firstCharge", {
+                      date: pendingSetup.firstChargeLabel,
+                    })}
+              </li>
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <a
+                href={`/api/admin/memberships/checkout?setupId=${pendingSetup.id}`}
+                className="app-button-primary px-3 py-1.5 text-xs font-semibold"
+              >
+                {t("admin.customers.detail.membership.pending.chargeInPerson")}
+              </a>
+              {customerHasEmail ? (
+                <InlineActionButton
+                  action={resendSetupAction}
+                  fields={{ setupId: pendingSetup.id, customerId }}
+                  label={t(
+                    pendingSetup.status === "SENT"
+                      ? "admin.customers.detail.membership.pending.resend"
+                      : "admin.customers.detail.membership.pending.sendNow"
+                  )}
+                  pendingLabel={t("admin.customers.detail.membership.pending.resending")}
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300"
+                />
+              ) : null}
+              <a
+                href={pendingSetup.payLink}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-semibold text-slate-600 underline"
+              >
+                {t("admin.customers.detail.membership.pending.openLink")}
+              </a>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {setupModal(
+                t("admin.customers.detail.membership.pending.reconfigure"),
+                "text-xs font-semibold text-slate-600 underline"
+              )}
+              <InlineActionButton
+                action={cancelSetupAction}
+                fields={{ setupId: pendingSetup.id, customerId }}
+                label={t("admin.customers.detail.membership.pending.cancel")}
+                pendingLabel={t("admin.customers.detail.membership.pending.canceling")}
+                className="text-xs font-semibold text-rose-600 underline"
+              />
+            </div>
+          </div>
         ) : (
           <div>
             <p className="text-sm text-slate-600">
               {t("admin.customers.detail.membership.notActive")}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <SendServiceStartModal
-                customerId={customerId}
-                customerName={customerName}
-                propertyId={property.id}
-                propertyLabel={property.label}
-                contractId={draftContractId}
-                hasActiveMembership={false}
-                currentPlanId={currentPlanId}
-                currentPlanName={currentPlanName}
-                planOptions={planOptions}
-                feeBreakdown={feeBreakdown}
-                paymentDay={property.paymentDay}
-                triggerLabel={t("admin.customers.detail.membership.sendStartEmail")}
-                triggerClassName="app-button-primary px-4 py-2 text-xs font-semibold"
-                updatePlanAction={updatePlanAction}
-                sendAction={sendAction}
-              />
-              <a
-                href={`/api/admin/memberships/checkout?customerId=${customerId}&propertyId=${property.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-semibold text-slate-600 underline"
-              >
-                {t("admin.customers.detail.membership.sendSetupLink")}
-              </a>
+              {setupModal(
+                t("admin.customers.detail.membership.configure"),
+                "app-button-primary px-4 py-2 text-xs font-semibold"
+              )}
             </div>
           </div>
         )}

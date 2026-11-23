@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
   const forwardedFor = request.headers.get("x-forwarded-for");
   try {
-    const url = await createMembershipCheckoutSession({
+    const { url } = await createMembershipCheckoutSession({
       customerId: customer.id,
       propertyId: property.id,
       baseAmountCents: toCents(Number(property.servicePrice)),

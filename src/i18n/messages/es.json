@@ -1461,7 +1461,11 @@
         "contractSigned": "Contrato firmado correctamente.",
         "contractGenerateFailed": "No se pudo generar el contrato: {{error}}",
         "contractSendFailed": "No se pudo enviar el contrato: {{error}}",
-        "contractSignFailed": "No se pudo guardar la firma: {{error}}"
+        "contractSignFailed": "No se pudo guardar la firma: {{error}}",
+        "membershipCardSaved": "Tarjeta guardada. El cobro automatico quedara activo en cuanto Stripe lo confirme.",
+        "membershipCheckoutCancelled": "El pago en persona se cancelo. La configuracion sigue guardada.",
+        "membershipCheckoutFailed": "No se pudo abrir el pago. Revisa la configuracion de Stripe e intenta de nuevo.",
+        "membershipAlreadyActive": "Esta propiedad ya tiene una membresia de cobro automatico activa."
       },
       "assignments": {
         "kicker": "Rutas semanales",
@@ -1748,7 +1752,52 @@
           "sendSetupLink": "O abrir la pagina de pago directamente (en persona)",
           "sendStartEmail": "Enviar correo de inicio de servicio",
           "breakdown": "Servicio {{service}} + cargo por procesamiento {{fee}}",
-          "addFee": "Agregar cargo del 3%",
+          "addFee": "Agregar cargo por procesamiento (2.9% + $0.30)",
+          "configure": "Configurar membresia",
+          "setup": {
+            "kicker": "Cobro automatico",
+            "title": "Configurar membresia",
+            "firstChargeLabel": "Fecha del primer cobro",
+            "firstChargeHint": "Prellenada con el dia de pago de la ficha; puedes cambiarla. Despues se cobra cada mes en esa misma fecha. Si eliges hoy, la tarjeta se cobra al activar.",
+            "deliveryLabel": "Como se recoge la tarjeta",
+            "emailNow": "Enviar correo ahora",
+            "emailNowHint": "El cliente recibe un enlace seguro (sin iniciar sesion) para guardar su tarjeta.",
+            "emailScheduled": "Programar correo",
+            "emailScheduledHint": "Se guarda la configuracion y el correo sale automaticamente el dia que elijas.",
+            "inPerson": "En persona",
+            "inPersonHint": "Se abre el pago seguro aqui mismo para que el cliente guarde su tarjeta; el primer cobro queda programado.",
+            "sendDateLabel": "Fecha de envio del correo",
+            "noEmail": "El cliente no tiene correo: solo se puede configurar en persona.",
+            "contractPendingNote": "El contrato de servicio esta pendiente de firma. No bloquea el cobro: el cliente podra firmarlo desde su portal.",
+            "submitEmail": "Guardar y enviar correo",
+            "submitSchedule": "Guardar y programar",
+            "submitInPerson": "Guardar y abrir pago",
+            "submitting": "Guardando...",
+            "errors": {
+              "generic": "No se pudo guardar la configuracion. Intenta de nuevo.",
+              "emailRequired": "El cliente necesita un correo para enviarle el enlace.",
+              "firstChargeInvalid": "Elige una fecha valida para el primer cobro.",
+              "sendDateInvalid": "Elige una fecha valida para el envio del correo."
+            }
+          },
+          "pending": {
+            "title": "Alta pendiente",
+            "statusPending": "Correo pendiente de envio.",
+            "statusScheduled": "Correo programado para el {{date}}.",
+            "statusInPerson": "Configurada para cobro en persona.",
+            "statusSent": "Correo enviado el {{date}}; el cliente aun no guardo la tarjeta.",
+            "reminders": "Recordatorios enviados: {{count}} (automaticos a los 3 y 7 dias).",
+            "firstCharge": "Primer cobro: {{date}}.",
+            "firstChargeNow": "Primer cobro: al activar la tarjeta.",
+            "chargeInPerson": "Cobrar en persona",
+            "sendNow": "Enviar correo ahora",
+            "resend": "Reenviar correo",
+            "resending": "Enviando...",
+            "openLink": "Abrir enlace de pago",
+            "reconfigure": "Reconfigurar",
+            "cancel": "Cancelar alta",
+            "canceling": "Cancelando..."
+          },
           "errors": {
             "generic": "Algo salio mal. Intenta de nuevo.",
             "feeFailed": "No se pudo agregar el cargo a esta membresia. Intenta de nuevo."
@@ -1762,7 +1811,7 @@
           "planSaved": "Plan asignado: {{plan}}.",
           "financialsLabel": "Precio mensual",
           "baseService": "Precio del servicio",
-          "fee": "Cargo por procesamiento (3%)",
+          "fee": "Cargo por procesamiento (2.9% + $0.30)",
           "total": "Total mensual",
           "noPrice": "Configura un precio de servicio en la propiedad principal antes de enviar.",
           "paymentDay": "El primer cobro queda programado para el dia {{day}} del mes.",
@@ -3136,6 +3185,39 @@
       }
     }
   },
+  "pay": {
+    "membership": {
+      "title": "Hola {{name}}, activa tu cobro automatico",
+      "subtitle": "Servicio de piscina en {{address}}. Guarda tu tarjeta una sola vez y el pago mensual se hace solo.",
+      "service": "Servicio mensual",
+      "fee": "Cargo por procesamiento ({{percent}})",
+      "total": "Total mensual",
+      "perMonth": "mes",
+      "firstCharge": "Primer cobro: {{date}}. Despues, cada mes en esa fecha.",
+      "firstChargeNow": "El primer cobro se realiza al guardar la tarjeta; despues, cada mes.",
+      "contractPending": "Tu contrato de servicio esta pendiente de firma. No hace falta firmarlo ahora para activar el pago.",
+      "contractPendingLink": "Firmarlo en mi portal",
+      "consent": "Al continuar autorizas a AcostasPool a cobrar el total mensual a tu tarjeta hasta que tu o AcostasPool cancelen el servicio. Puedes cancelar cuando quieras.",
+      "continue": "Continuar al pago seguro",
+      "secureNote": "El pago lo procesa Stripe. AcostasPool nunca ve ni guarda los datos de tu tarjeta.",
+      "footer": "AcostasPool - Si tienes dudas, responde al correo que recibiste.",
+      "feedback": {
+        "cancelled": "No se completo el pago. Puedes volver a intentarlo cuando quieras.",
+        "error": "No pudimos abrir la pagina de pago. Intenta de nuevo o contacta a AcostasPool."
+      },
+      "success": {
+        "kicker": "Listo",
+        "title": "Tarjeta guardada",
+        "body": "Tu cobro automatico de {{amount}} al mes queda activo. El primer cobro sera el {{date}}.",
+        "bodyNow": "Tu cobro automatico de {{amount}} al mes queda activo. El primer cobro se realiza hoy.",
+        "portal": "Ir a mi portal"
+      },
+      "invalid": {
+        "title": "Este enlace ya no es valido",
+        "body": "El enlace caduca a los {{days}} dias o cuando el equipo genera uno nuevo. Pide a AcostasPool que te lo vuelva a enviar."
+      }
+    }
+  },
   "offline": {
     "kicker": "Sin conexion",
     "title": "No hay conexion a internet",
@@ -3432,7 +3514,8 @@
         "total": "{{count}} total",
         "empty": "No hay facturas aun.",
         "viewPdf": "Ver PDF",
-        "payNow": "Pagar ahora"
+        "payNow": "Pagar ahora",
+        "cardTotal": "Pago en línea: {{total}} (incluye {{fee}} de cargo por procesamiento de tarjeta)"
       },
       "membership": {
         "title": "Membresia de cobro automatico",
@@ -3487,7 +3570,7 @@
         "title": "Configura el cobro automatico mensual",
         "subtitle": "Para {{address}}. Ingresaras tu tarjeta en la pagina segura de Stripe - nunca vemos ni guardamos los datos de tu tarjeta.",
         "service": "Servicio",
-        "fee": "Cargo por procesamiento ({{percent}}%)",
+        "fee": "Cargo por procesamiento ({{percent}})",
         "total": "Total",
         "consent": "Al continuar, autorizas a AcostasPool a cobrar este monto automaticamente cada mes. Esto permanece activo hasta que tu o AcostasPool lo cancelen - puedes cancelar en cualquier momento desde tu portal.",
         "continue": "Continuar al pago seguro"

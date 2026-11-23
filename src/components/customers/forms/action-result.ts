@@ -87,6 +87,10 @@ export const CUSTOMER_DETAIL_INLINE_ERRORS = {
   signatureRequired: "admin.customers.detail.contract.missingSignature",
   membershipFailed: "admin.customers.detail.membership.errors.generic",
   membershipFeeFailed: "admin.customers.detail.membership.errors.feeFailed",
+  membershipSetupFailed: "admin.customers.detail.membership.setup.errors.generic",
+  membershipSetupEmailRequired: "admin.customers.detail.membership.setup.errors.emailRequired",
+  membershipSetupFirstChargeInvalid: "admin.customers.detail.membership.setup.errors.firstChargeInvalid",
+  membershipSetupSendDateInvalid: "admin.customers.detail.membership.setup.errors.sendDateInvalid",
 } as const;
 
 /**

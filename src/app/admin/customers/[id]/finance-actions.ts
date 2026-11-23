@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { DateTime } from "luxon";
 import {
   CUSTOMER_DETAIL_ERRORS,
   CUSTOMER_DETAIL_INLINE_ERRORS,
@@ -13,6 +14,8 @@ import {
 import {
   applyMembershipFeeSchema,
   cancelMembershipSchema,
+  createMembershipSetupSchema,
+  membershipSetupSchema,
   generateServiceContractSchema,
   parseFormData,
   sendServiceStartSchema,
@@ -39,6 +42,13 @@ import { createNotification } from "@/lib/notifications/create";
 import { cancelMembership } from "@/lib/payments/cancel";
 import { applyFeeToMembership } from "@/lib/payments/fees";
 import { sendMembershipStartEmail } from "@/lib/payments/notify";
+import {
+  LIVE_SETUP_STATUSES,
+  cancelMembershipSetup,
+  createMembershipSetup,
+  sendMembershipSetupEmail,
+} from "@/lib/payments/membership-setup";
+import { BUSINESS_TIMEZONE, parseBusinessDateInput } from "@/lib/timezone";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
 import { getCompanySignatureUrl } from "@/lib/site-settings";
 import {
@@ -390,4 +400,160 @@ export async function applyMembershipFeeAction(
   }
 
   revalidatePath(customerDetailPath(customerId));
+}
+
+/** Hora local del negocio a la que se programan el primer cobro y el envio del correo. */
+const MEMBERSHIP_SETUP_HOUR = 9;
+
+function businessDateAtSetupHour(value: string): Date | null {
+  const day = parseBusinessDateInput(value);
+  if (!day) {
+    return null;
+  }
+  return DateTime.fromJSDate(day)
+    .setZone(BUSINESS_TIMEZONE)
+    .set({ hour: MEMBERSHIP_SETUP_HOUR, minute: 0, second: 0, millisecond: 0 })
+    .toUTC()
+    .toJSDate();
+}
+
+type MembershipSetupActionResult =
+  | { error: string; checkoutUrl?: undefined }
+  | { error?: undefined; checkoutUrl?: string }
+  | undefined;
+
+/**
+ * Deja configurado el autopago del cliente en un paso: importe de la propiedad,
+ * fecha del primer cobro y forma de recoger la tarjeta. Con correo inmediato lo
+ * envia ya; programado lo deja para el worker; en persona devuelve la URL del
+ * checkout para abrirlo en el dispositivo del empleado. El contrato pendiente
+ * no bloquea.
+ */
+export async function createMembershipSetupAction(
+  formData: FormData
+): Promise<MembershipSetupActionResult> {
+  const session = await requireRole("ADMIN");
+
+  const parsed = parseFormData(createMembershipSetupSchema, formData);
+  if (!parsed.success) {
+    return translatedError(parsed.result);
+  }
+  const { customerId, propertyId, firstChargeOn, delivery, sendDate } = parsed.data;
+
+  if (!(await findCustomerProperty(propertyId, customerId))) {
+    return translatedError(failure(CUSTOMER_DETAIL_ERRORS.propertyNotFound));
+  }
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { email: true, contractedServiceTierId: true },
+  });
+  if (!customer?.contractedServiceTierId) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.planRequired));
+  }
+
+  const isEmailDelivery = delivery === "EMAIL_NOW" || delivery === "EMAIL_SCHEDULED";
+  if (isEmailDelivery && !customer.email?.trim()) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupEmailRequired));
+  }
+
+  const firstChargeAt = businessDateAtSetupHour(firstChargeOn);
+  if (!firstChargeAt) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupFirstChargeInvalid));
+  }
+  let scheduledSendAt: Date | null = null;
+  if (delivery === "EMAIL_SCHEDULED") {
+    scheduledSendAt = businessDateAtSetupHour(sendDate);
+    if (!scheduledSendAt) {
+      return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupSendDateInvalid));
+    }
+  }
+
+  let setupId: string;
+  try {
+    const setup = await createMembershipSetup({
+      customerId,
+      propertyId,
+      firstChargeOn: firstChargeAt,
+      delivery: isEmailDelivery ? "EMAIL" : "IN_PERSON",
+      scheduledSendAt,
+      createdByUserId: session.sub,
+    });
+    setupId = setup.id;
+  } catch (error) {
+    console.error("[admin] createMembershipSetup failed", error);
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupFailed));
+  }
+
+  revalidatePath(customerDetailPath(customerId));
+  revalidateAttentionPaths(customerId);
+
+  if (delivery === "EMAIL_NOW") {
+    // Si el SMTP falla la configuracion queda PENDING: la ficha ofrece "Enviar
+    // ahora" y el worker lo reintenta en su siguiente pasada.
+    const result = await sendMembershipSetupEmail(setupId);
+    if (!result.ok) {
+      return { error: result.error };
+    }
+    return undefined;
+  }
+  if (delivery === "IN_PERSON") {
+    return { checkoutUrl: `/api/admin/memberships/checkout?setupId=${setupId}` };
+  }
+  return undefined;
+}
+
+async function findLiveSetupForCustomer(setupId: string, customerId: string) {
+  const setup = await prisma.membershipSetup.findUnique({
+    where: { id: setupId },
+    select: { id: true, customerId: true, status: true },
+  });
+  if (
+    !setup ||
+    setup.customerId !== customerId ||
+    !LIVE_SETUP_STATUSES.includes(setup.status as (typeof LIVE_SETUP_STATUSES)[number])
+  ) {
+    return null;
+  }
+  return setup;
+}
+
+/** Reenvia (o envia por primera vez) el correo de alta con el enlace sin login. */
+export async function resendMembershipSetupAction(
+  formData: FormData
+): Promise<{ error?: string } | undefined> {
+  await requireRole("ADMIN");
+
+  const parsed = parseFormData(membershipSetupSchema, formData);
+  if (!parsed.success) {
+    return translatedError(parsed.result);
+  }
+  const { setupId, customerId } = parsed.data;
+  if (!(await findLiveSetupForCustomer(setupId, customerId))) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupFailed));
+  }
+
+  const result = await sendMembershipSetupEmail(setupId);
+  if (!result.ok) {
+    return { error: result.error };
+  }
+  revalidatePath(customerDetailPath(customerId));
+}
+
+export async function cancelMembershipSetupAction(
+  formData: FormData
+): Promise<{ error?: string } | undefined> {
+  await requireRole("ADMIN");
+
+  const parsed = parseFormData(membershipSetupSchema, formData);
+  if (!parsed.success) {
+    return translatedError(parsed.result);
+  }
+  const { setupId, customerId } = parsed.data;
+  if (!(await findLiveSetupForCustomer(setupId, customerId))) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupFailed));
+  }
+
+  await cancelMembershipSetup(setupId);
+  revalidatePath(customerDetailPath(customerId));
+  revalidateAttentionPaths(customerId);
 }
