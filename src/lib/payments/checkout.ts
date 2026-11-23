@@ -4,7 +4,7 @@ import { toCents } from "@/lib/payments/service";
 import {
   CARD_FEE_LABEL,
   computeCardProcessingFeeCents,
-  computeMembershipFeeCents,
+  computeMembershipPricing,
 } from "@/lib/payments/fees";
 import { nextPaymentDayDate } from "@/lib/payments/membership";
 import { getPublicAppUrl } from "@/lib/app-url";
@@ -120,6 +120,9 @@ type MembershipCheckoutInput = {
   customerId: string;
   propertyId: string;
   baseAmountCents: number;
+  /** Cargo mensual adicional propio del cliente (centavos) y su concepto. */
+  extraAmountCents?: number | null;
+  extraLabel?: string | null;
   /** Día del mes del primer cobro; se ignora si llega `firstChargeOn`. */
   paymentDay?: number | null;
   /**
@@ -137,6 +140,10 @@ type MembershipCheckoutInput = {
   cancelUrl?: string;
 };
 
+/** Concepto de la línea extra cuando el equipo no escribe uno. */
+export const DEFAULT_EXTRA_CHARGE_LABEL = "Additional monthly charge";
+/** Stripe limita cada valor de metadata a 500 caracteres. */
+const MAX_METADATA_VALUE_LENGTH = 500;
 /** Stripe exige `trial_end` en el futuro; por debajo de este margen se cobra ya. */
 const MIN_TRIAL_LEAD_MS = 5 * 60 * 1000;
 
@@ -160,7 +167,8 @@ export async function createMembershipCheckoutSession(
   const stripeCustomerId = await ensureStripeCustomerId(customer);
   const stripe = getStripeClient();
   const appUrl = baseAppUrl();
-  const { baseCents, feeCents } = computeMembershipFeeCents(input.baseAmountCents);
+  const pricing = computeMembershipPricing(input.baseAmountCents, input.extraAmountCents ?? 0);
+  const extraLabel = input.extraLabel?.trim() || DEFAULT_EXTRA_CHARGE_LABEL;
 
   const metadata: Record<string, string> = {
     customerId: input.customerId,
@@ -169,8 +177,10 @@ export async function createMembershipCheckoutSession(
     authorizedByUserId: input.authorizedByUserId ?? "",
     authorizedIp: input.authorizedIp ?? "",
     authorizedUserAgent: input.authorizedUserAgent ?? "",
-    baseAmountCents: String(baseCents),
-    feeAmountCents: String(feeCents),
+    baseAmountCents: String(pricing.serviceCents),
+    extraAmountCents: String(pricing.extraCents),
+    extraLabel: pricing.extraCents > 0 ? extraLabel.slice(0, MAX_METADATA_VALUE_LENGTH) : "",
+    feeAmountCents: String(pricing.feeCents),
     membershipSetupId: input.membershipSetupId ?? "",
   };
 
@@ -183,16 +193,29 @@ export async function createMembershipCheckoutSession(
       {
         price_data: {
           currency: "usd",
-          unit_amount: baseCents,
+          unit_amount: pricing.serviceCents,
           recurring: { interval: "month" },
           product_data: { name: "AcostasPool - Monthly membership" },
         },
         quantity: 1,
       },
+      ...(pricing.extraCents > 0
+        ? [
+            {
+              price_data: {
+                currency: "usd",
+                unit_amount: pricing.extraCents,
+                recurring: { interval: "month" as const },
+                product_data: { name: extraLabel },
+              },
+              quantity: 1,
+            },
+          ]
+        : []),
       {
         price_data: {
           currency: "usd",
-          unit_amount: feeCents,
+          unit_amount: pricing.feeCents,
           recurring: { interval: "month" },
           product_data: {
             name: `Payment processing fee (${CARD_FEE_LABEL})`,

@@ -145,6 +145,12 @@ export default async function MembershipPayPage({ params, searchParams }: PagePr
             <span>{t("pay.membership.service")}</span>
             <span>{currency.format(setup.baseAmountCents / 100)}</span>
           </div>
+          {setup.extraAmountCents > 0 ? (
+            <div className="mt-1.5 flex items-center justify-between text-sm text-slate-600">
+              <span>{setup.extraLabel ?? t("pay.membership.extraDefault")}</span>
+              <span>{currency.format(setup.extraAmountCents / 100)}</span>
+            </div>
+          ) : null}
           <div className="mt-1.5 flex items-center justify-between text-sm text-slate-600">
             <span>{t("pay.membership.fee", { percent: CARD_FEE_LABEL })}</span>
             <span>{currency.format(setup.feeAmountCents / 100)}</span>

@@ -452,6 +452,10 @@ export default async function CustomerDetailPage({
         id: pendingSetupRecord.id,
         status: pendingSetupRecord.status === "SENT" ? "SENT" : "PENDING",
         delivery: pendingSetupRecord.delivery,
+        serviceCents: pendingSetupRecord.baseAmountCents,
+        extraCents: pendingSetupRecord.extraAmountCents,
+        extraLabel: pendingSetupRecord.extraLabel,
+        feeCents: pendingSetupRecord.feeAmountCents,
         totalCents: pendingSetupRecord.totalAmountCents,
         firstChargeLabel: formatInBusinessTimeZone(pendingSetupRecord.firstChargeOn, locale, {
           dateStyle: "long",
@@ -556,15 +560,16 @@ export default async function CustomerDetailPage({
               hasPendingContract={hasPendingContract}
               customerHasEmail={hasCustomerEmail}
               currentPlanId={customer.contractedServiceTierId}
-              currentPlanName={customer.contractedServiceTier?.name ?? null}
               planOptions={tierOptions}
               feeBreakdown={sendStartFeeBreakdown}
+              defaultServicePriceCents={
+                primaryPropertyPrice != null ? Math.round(primaryPropertyPrice * CENTS_PER_UNIT) : null
+              }
               defaultFirstChargeDate={defaultFirstChargeDate}
               todayDate={todayDate}
               formatCurrency={formatCurrency}
               cancelAction={cancelMembershipAction}
               applyFeeAction={applyMembershipFeeAction}
-              updatePlanAction={updateContractedPlanAction}
               createSetupAction={createMembershipSetupAction}
               resendSetupAction={resendMembershipSetupAction}
               cancelSetupAction={cancelMembershipSetupAction}

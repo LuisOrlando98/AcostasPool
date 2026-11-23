@@ -18,6 +18,8 @@ export type MembershipSummary = {
   cancelAtPeriodEnd: boolean;
   amountCents: number;
   baseAmountCents: number | null;
+  extraAmountCents?: number | null;
+  extraLabel?: string | null;
   feeAmountCents: number | null;
 };
 
@@ -33,6 +35,10 @@ export type MembershipSetupSummary = {
   id: string;
   status: "PENDING" | "SENT";
   delivery: "EMAIL" | "IN_PERSON";
+  serviceCents: number;
+  extraCents: number;
+  extraLabel: string | null;
+  feeCents: number;
   totalCents: number;
   firstChargeLabel: string;
   firstChargeIsPast: boolean;
@@ -55,15 +61,14 @@ type CustomerMembershipSectionProps = {
   hasPendingContract: boolean;
   customerHasEmail: boolean;
   currentPlanId: string | null;
-  currentPlanName: string | null;
   planOptions: ServiceTierOption[];
   feeBreakdown: MembershipFeeBreakdown | null;
+  defaultServicePriceCents: number | null;
   defaultFirstChargeDate: string;
   todayDate: string;
   formatCurrency: (value: number) => string;
   cancelAction: (formData: FormData) => Promise<void>;
   applyFeeAction: InlineAction;
-  updatePlanAction: InlineAction;
   createSetupAction: (formData: FormData) => Promise<MembershipSetupActionResult>;
   resendSetupAction: InlineAction;
   cancelSetupAction: InlineAction;
@@ -81,20 +86,19 @@ export default function CustomerMembershipSection({
   hasPendingContract,
   customerHasEmail,
   currentPlanId,
-  currentPlanName,
   planOptions,
-  feeBreakdown,
+  defaultServicePriceCents,
   defaultFirstChargeDate,
   todayDate,
   formatCurrency,
   cancelAction,
   applyFeeAction,
-  updatePlanAction,
   createSetupAction,
   resendSetupAction,
   cancelSetupAction,
 }: CustomerMembershipSectionProps) {
-  const hasBillableProperty = Boolean(property && property.servicePrice != null);
+  // Con el modal nuevo el precio se puede escribir alli, asi que basta con tener propiedad.
+  const hasBillableProperty = Boolean(property);
 
   const setupModal = (triggerLabel: string, triggerClassName: string) =>
     property ? (
@@ -104,16 +108,14 @@ export default function CustomerMembershipSection({
         propertyId={property.id}
         propertyLabel={property.label}
         currentPlanId={currentPlanId}
-        currentPlanName={currentPlanName}
         planOptions={planOptions}
-        feeBreakdown={feeBreakdown}
+        defaultServicePriceCents={defaultServicePriceCents}
         defaultFirstChargeDate={defaultFirstChargeDate}
         todayDate={todayDate}
         customerHasEmail={customerHasEmail}
         hasPendingContract={hasPendingContract}
         triggerLabel={triggerLabel}
         triggerClassName={triggerClassName}
-        updatePlanAction={updatePlanAction}
         createAction={createSetupAction}
       />
     ) : null;
@@ -165,10 +167,19 @@ export default function CustomerMembershipSection({
             </div>
             {membership.baseAmountCents != null && membership.feeAmountCents != null ? (
               <p className="mt-1.5 text-xs text-slate-500">
-                {t("admin.customers.detail.membership.breakdown", {
-                  service: formatCurrency(membership.baseAmountCents / CENTS_PER_UNIT),
-                  fee: formatCurrency(membership.feeAmountCents / CENTS_PER_UNIT),
-                })}
+                {membership.extraAmountCents
+                  ? t("admin.customers.detail.membership.breakdownExtra", {
+                      service: formatCurrency(membership.baseAmountCents / CENTS_PER_UNIT),
+                      label:
+                        membership.extraLabel ??
+                        t("admin.customers.detail.membership.setup.extraDefaultLabel"),
+                      extra: formatCurrency(membership.extraAmountCents / CENTS_PER_UNIT),
+                      fee: formatCurrency(membership.feeAmountCents / CENTS_PER_UNIT),
+                    })
+                  : t("admin.customers.detail.membership.breakdown", {
+                      service: formatCurrency(membership.baseAmountCents / CENTS_PER_UNIT),
+                      fee: formatCurrency(membership.feeAmountCents / CENTS_PER_UNIT),
+                    })}
               </p>
             ) : (
               <div className="mt-3">
@@ -220,6 +231,21 @@ export default function CustomerMembershipSection({
                 /{t("client.invoices.membership.perMonth")}
               </p>
             </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              {pendingSetup.extraCents > 0
+                ? t("admin.customers.detail.membership.breakdownExtra", {
+                    service: formatCurrency(pendingSetup.serviceCents / CENTS_PER_UNIT),
+                    label:
+                      pendingSetup.extraLabel ??
+                      t("admin.customers.detail.membership.setup.extraDefaultLabel"),
+                    extra: formatCurrency(pendingSetup.extraCents / CENTS_PER_UNIT),
+                    fee: formatCurrency(pendingSetup.feeCents / CENTS_PER_UNIT),
+                  })
+                : t("admin.customers.detail.membership.breakdown", {
+                    service: formatCurrency(pendingSetup.serviceCents / CENTS_PER_UNIT),
+                    fee: formatCurrency(pendingSetup.feeCents / CENTS_PER_UNIT),
+                  })}
+            </p>
             <ul className="mt-3 space-y-1 text-xs text-slate-600">
               <li>{pendingStatusLabel(pendingSetup)}</li>
               {pendingSetup.status === "SENT" && pendingSetup.reminderCount > 0 ? (

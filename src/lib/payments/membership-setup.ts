@@ -7,7 +7,7 @@ import { escapeHtml, renderEmailTemplate, resolveEmailTemplateLocale } from "@/l
 import { getEmailTemplatesConfig } from "@/lib/site-settings";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { createMembershipCheckoutSession } from "@/lib/payments/checkout";
-import { computeMembershipFeeCents } from "@/lib/payments/fees";
+import { computeMembershipPricing } from "@/lib/payments/fee-math";
 
 /**
  * Alta de membresía configurada desde la ficha del cliente.
@@ -34,6 +34,11 @@ export type NotifyResult = { ok: true } | { ok: false; error: string };
 export type CreateMembershipSetupInput = {
   customerId: string;
   propertyId: string;
+  /** Precio mensual del servicio (centavos). Si difiere del guardado, actualiza la propiedad. */
+  servicePriceCents?: number | null;
+  /** Cargo mensual adicional propio del cliente (centavos) y su concepto. */
+  extraAmountCents?: number | null;
+  extraLabel?: string | null;
   firstChargeOn: Date;
   delivery: MembershipSetupDelivery;
   scheduledSendAt?: Date | null;
@@ -72,17 +77,26 @@ export async function createMembershipSetup(input: CreateMembershipSetupInput) {
   if (!property || property.customerId !== input.customerId) {
     throw new Error("Property not found");
   }
-  if (property.servicePrice === null) {
+  const storedPriceCents =
+    property.servicePrice === null ? null : Math.round(Number(property.servicePrice) * 100);
+  const serviceCents = input.servicePriceCents ?? storedPriceCents;
+  if (!serviceCents || serviceCents <= 0) {
     throw new Error("Property has no service price");
   }
 
-  const { baseCents, feeCents, totalCents } = computeMembershipFeeCents(
-    Math.round(Number(property.servicePrice) * 100)
-  );
+  const pricing = computeMembershipPricing(serviceCents, input.extraAmountCents ?? 0);
+  const extraLabel = pricing.extraCents > 0 ? input.extraLabel?.trim() || null : null;
   const token = crypto.randomBytes(32).toString("hex");
   const tokenExpiresAt = new Date(Date.now() + MEMBERSHIP_SETUP_TOKEN_TTL_DAYS * MS_PER_DAY);
 
   return prisma.$transaction(async (tx) => {
+    // El precio elegido pasa a ser el de la ficha para que todo cuadre.
+    if (storedPriceCents !== pricing.serviceCents) {
+      await tx.property.update({
+        where: { id: property.id },
+        data: { servicePrice: pricing.serviceCents / 100 },
+      });
+    }
     await tx.membershipSetup.updateMany({
       where: { propertyId: property.id, status: { in: [...LIVE_SETUP_STATUSES] } },
       data: { status: "CANCELED" },
@@ -91,9 +105,11 @@ export async function createMembershipSetup(input: CreateMembershipSetupInput) {
       data: {
         customerId: input.customerId,
         propertyId: property.id,
-        baseAmountCents: baseCents,
-        feeAmountCents: feeCents,
-        totalAmountCents: totalCents,
+        baseAmountCents: pricing.serviceCents,
+        extraAmountCents: pricing.extraCents,
+        extraLabel,
+        feeAmountCents: pricing.feeCents,
+        totalAmountCents: pricing.totalCents,
         firstChargeOn: input.firstChargeOn,
         delivery: input.delivery,
         scheduledSendAt: input.delivery === "EMAIL" ? (input.scheduledSendAt ?? null) : null,
@@ -233,6 +249,8 @@ export async function createMembershipSetupCheckout(
     customerId: setup.customerId,
     propertyId: setup.propertyId,
     baseAmountCents: setup.baseAmountCents,
+    extraAmountCents: setup.extraAmountCents,
+    extraLabel: setup.extraLabel,
     firstChargeOn: setup.firstChargeOn,
     membershipSetupId: setup.id,
     authorizedVia: context.via,

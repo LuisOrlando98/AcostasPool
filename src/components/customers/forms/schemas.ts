@@ -406,6 +406,10 @@ export const applyMembershipFeeSchema = z.object({
 export const createMembershipSetupSchema = z.object({
   customerId: hiddenId(),
   propertyId: hiddenId(),
+  contractedServiceTierId: textField(),
+  servicePrice: textField(),
+  extraLabel: textField(),
+  extraAmount: textField(),
   firstChargeOn: textField(),
   delivery: textField(),
   sendDate: textField(),

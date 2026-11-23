@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
+import { CARD_FEE_LABEL, computeMembershipPricing, parseAmountToCents } from "@/lib/payments/fee-math";
 
 type PlanOption = { id: string; name: string };
-
-type FeeBreakdown = { baseCents: number; feeCents: number; totalCents: number };
 
 export type MembershipSetupDeliveryChoice = "EMAIL_NOW" | "EMAIL_SCHEDULED" | "IN_PERSON";
 
@@ -22,9 +21,9 @@ type MembershipSetupModalProps = {
   propertyId: string;
   propertyLabel: string;
   currentPlanId: string | null;
-  currentPlanName: string | null;
   planOptions: PlanOption[];
-  feeBreakdown: FeeBreakdown | null;
+  /** Precio de servicio guardado en la propiedad (centavos), o null si no tiene. */
+  defaultServicePriceCents: number | null;
   /** yyyy-MM-dd del día de pago guardado en la ficha (o mañana si no hay). */
   defaultFirstChargeDate: string;
   todayDate: string;
@@ -32,14 +31,20 @@ type MembershipSetupModalProps = {
   hasPendingContract: boolean;
   triggerLabel: string;
   triggerClassName: string;
-  updatePlanAction: (formData: FormData) => Promise<{ error?: string } | undefined>;
   createAction: (formData: FormData) => Promise<MembershipSetupActionResult>;
 };
 
+const CENTS_PER_UNIT = 100;
+
+function centsToInput(cents: number | null) {
+  return cents == null ? "" : (cents / CENTS_PER_UNIT).toFixed(2);
+}
+
 /**
- * Un solo paso para dejar configurado el autopago de un cliente: plan, importe,
- * fecha del primer cobro (prellenada con el día de pago de la ficha, editable) y
- * cómo se recoge la tarjeta: correo ahora, correo en una fecha o en persona.
+ * Un solo paso para dejar configurado el autopago de un cliente: plan, precio
+ * mensual (prellenado con el de la ficha, editable), cargo adicional propio del
+ * cliente, fecha del primer cobro y cómo se recoge la tarjeta. Nada se guarda
+ * hasta pulsar el botón final, así se puede cambiar de plan sin consecuencias.
  */
 export default function MembershipSetupModal({
   customerId,
@@ -47,63 +52,52 @@ export default function MembershipSetupModal({
   propertyId,
   propertyLabel,
   currentPlanId,
-  currentPlanName,
   planOptions,
-  feeBreakdown,
+  defaultServicePriceCents,
   defaultFirstChargeDate,
   todayDate,
   customerHasEmail,
   hasPendingContract,
   triggerLabel,
   triggerClassName,
-  updatePlanAction,
   createAction,
 }: MembershipSetupModalProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [planId, setPlanId] = useState(currentPlanId ?? "");
-  const [planName, setPlanName] = useState(currentPlanName);
-  const [planError, setPlanError] = useState<string | null>(null);
+  const [planId, setPlanId] = useState(currentPlanId ?? planOptions[0]?.id ?? "");
+  const [servicePrice, setServicePrice] = useState(centsToInput(defaultServicePriceCents));
+  const [extraLabel, setExtraLabel] = useState("");
+  const [extraAmount, setExtraAmount] = useState("");
   const [firstChargeOn, setFirstChargeOn] = useState(defaultFirstChargeDate);
   const [delivery, setDelivery] = useState<MembershipSetupDeliveryChoice>(
     customerHasEmail ? "EMAIL_NOW" : "IN_PERSON"
   );
   const [sendDate, setSendDate] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSavingPlan, startSavePlan] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
 
-  const currencyFormatter = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-  });
+  const currencyFormatter = useMemo(
+    () => new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }),
+    [locale]
+  );
+  const money = (cents: number) => currencyFormatter.format(cents / CENTS_PER_UNIT);
 
-  const handlePlanChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextPlanId = event.target.value;
-    setPlanId(nextPlanId);
-    setPlanError(null);
-    if (!nextPlanId) {
-      return;
-    }
-    const formData = new FormData();
-    formData.set("customerId", customerId);
-    formData.set("contractedServiceTierId", nextPlanId);
-    startSavePlan(async () => {
-      const result = await updatePlanAction(formData);
-      if (result?.error) {
-        setPlanError(result.error);
-        return;
-      }
-      setPlanName(planOptions.find((option) => option.id === nextPlanId)?.name ?? null);
-    });
-  };
+  const serviceCents = parseAmountToCents(servicePrice);
+  const extraCents = parseAmountToCents(extraAmount);
+  const priceInvalid = serviceCents === null || serviceCents <= 0;
+  const extraInvalid = extraCents === null;
+  const pricing = computeMembershipPricing(serviceCents ?? 0, extraCents ?? 0);
 
   const handleSubmit = () => {
     setSubmitError(null);
     const formData = new FormData();
     formData.set("customerId", customerId);
     formData.set("propertyId", propertyId);
+    formData.set("contractedServiceTierId", planId);
+    formData.set("servicePrice", servicePrice);
+    formData.set("extraLabel", extraLabel.trim());
+    formData.set("extraAmount", extraAmount);
     formData.set("firstChargeOn", firstChargeOn);
     formData.set("delivery", delivery);
     formData.set("sendDate", delivery === "EMAIL_SCHEDULED" ? sendDate : "");
@@ -125,7 +119,7 @@ export default function MembershipSetupModal({
   const hasPlan = Boolean(planId);
   const needsSendDate = delivery === "EMAIL_SCHEDULED" && !sendDate;
   const canSubmit =
-    hasPlan && Boolean(feeBreakdown) && Boolean(firstChargeOn) && !needsSendDate && !isSubmitting && !isSavingPlan;
+    hasPlan && !priceInvalid && !extraInvalid && Boolean(firstChargeOn) && !needsSendDate && !isSubmitting;
 
   const submitLabel =
     delivery === "IN_PERSON"
@@ -160,6 +154,9 @@ export default function MembershipSetupModal({
     },
   ];
 
+  const sectionTitle = "text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400";
+  const inputClass = "app-input mt-2 w-full bg-white px-4 py-2.5 text-sm";
+
   const modal =
     typeof document !== "undefined" && open
       ? createPortal(
@@ -180,7 +177,9 @@ export default function MembershipSetupModal({
                     <h2 className="text-lg font-semibold text-slate-900">
                       {t("admin.customers.detail.membership.setup.title")}
                     </h2>
-                    <p className="truncate text-sm text-slate-500">{customerName}</p>
+                    <p className="truncate text-sm text-slate-500">
+                      {customerName} · {propertyLabel}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -194,65 +193,135 @@ export default function MembershipSetupModal({
                   </button>
                 </div>
 
+                {/* Plan */}
                 <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    {t("admin.customers.detail.sendStart.planLabel")}
+                  <label className="block">
+                    <span className={sectionTitle}>{t("admin.customers.detail.sendStart.planLabel")}</span>
+                    <select
+                      value={planId}
+                      onChange={(event) => setPlanId(event.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">{t("admin.customers.detail.sendStart.planPlaceholder")}</option>
+                      {planOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {t("admin.customers.detail.membership.setup.planHint")}
                   </p>
-                  <select
-                    value={planId}
-                    onChange={handlePlanChange}
-                    disabled={isSavingPlan}
-                    className="app-input mt-2 w-full bg-white px-4 py-2.5 text-sm"
-                  >
-                    <option value="">{t("admin.customers.detail.sendStart.planPlaceholder")}</option>
-                    {planOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
                   {!hasPlan ? (
-                    <p className="mt-2 text-xs font-semibold text-amber-700">
+                    <p className="mt-1 text-xs font-semibold text-amber-700">
                       {t("admin.customers.detail.sendStart.errors.planRequired")}
                     </p>
-                  ) : planName ? (
-                    <p className="mt-2 text-xs text-emerald-700">
-                      {t("admin.customers.detail.sendStart.planSaved", { plan: planName })}
-                    </p>
-                  ) : null}
-                  {planError ? (
-                    <p className="mt-2 text-xs font-semibold text-rose-600">{planError}</p>
                   ) : null}
                 </div>
 
+                {/* Importes */}
                 <div className="mt-4 rounded-2xl border border-slate-200 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    {t("admin.customers.detail.sendStart.financialsLabel")}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">{propertyLabel}</p>
-                  {feeBreakdown ? (
-                    <div className="mt-3 space-y-1.5 text-sm text-slate-600">
-                      <div className="flex items-center justify-between">
-                        <span>{t("admin.customers.detail.sendStart.baseService")}</span>
-                        <span>{currencyFormatter.format(feeBreakdown.baseCents / 100)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span>{t("admin.customers.detail.sendStart.fee")}</span>
-                        <span>{currencyFormatter.format(feeBreakdown.feeCents / 100)}</span>
-                      </div>
-                      <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-900">
-                        <span>{t("admin.customers.detail.sendStart.total")}</span>
-                        <span>{currencyFormatter.format(feeBreakdown.totalCents / 100)}</span>
-                      </div>
+                  <p className={sectionTitle}>{t("admin.customers.detail.sendStart.financialsLabel")}</p>
+
+                  <label className="mt-3 block">
+                    <span className="text-xs font-semibold text-slate-700">
+                      {t("admin.customers.detail.membership.setup.priceLabel")}
+                    </span>
+                    <div className="relative mt-1">
+                      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">
+                        $
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={servicePrice}
+                        onChange={(event) => setServicePrice(event.target.value)}
+                        placeholder="150.00"
+                        className="app-input w-full bg-white py-2.5 pl-7 pr-4 text-sm"
+                      />
                     </div>
-                  ) : (
-                    <p className="mt-2 text-xs text-amber-700">
-                      {t("admin.customers.detail.sendStart.noPrice")}
+                  </label>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {t("admin.customers.detail.membership.setup.priceHint")}
+                  </p>
+                  {priceInvalid && servicePrice !== "" ? (
+                    <p className="mt-1 text-xs font-semibold text-rose-600">
+                      {t("admin.customers.detail.membership.setup.errors.priceInvalid")}
                     </p>
-                  )}
+                  ) : null}
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_140px]">
+                    <label className="block">
+                      <span className="text-xs font-semibold text-slate-700">
+                        {t("admin.customers.detail.membership.setup.extraLabelLabel")}
+                      </span>
+                      <input
+                        type="text"
+                        value={extraLabel}
+                        onChange={(event) => setExtraLabel(event.target.value)}
+                        maxLength={80}
+                        placeholder={t("admin.customers.detail.membership.setup.extraLabelPlaceholder")}
+                        className="app-input mt-1 w-full bg-white px-4 py-2.5 text-sm"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs font-semibold text-slate-700">
+                        {t("admin.customers.detail.membership.setup.extraAmountLabel")}
+                      </span>
+                      <div className="relative mt-1">
+                        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">
+                          $
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={extraAmount}
+                          onChange={(event) => setExtraAmount(event.target.value)}
+                          placeholder="0.00"
+                          className="app-input w-full bg-white py-2.5 pl-7 pr-4 text-sm"
+                        />
+                      </div>
+                    </label>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {t("admin.customers.detail.membership.setup.extraHint")}
+                  </p>
+                  {extraInvalid ? (
+                    <p className="mt-1 text-xs font-semibold text-rose-600">
+                      {t("admin.customers.detail.membership.setup.errors.extraInvalid")}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+                    <div className="flex items-center justify-between">
+                      <span>{t("admin.customers.detail.sendStart.baseService")}</span>
+                      <span>{money(pricing.serviceCents)}</span>
+                    </div>
+                    {pricing.extraCents > 0 ? (
+                      <div className="flex items-center justify-between">
+                        <span className="truncate pr-3">
+                          {extraLabel.trim() || t("admin.customers.detail.membership.setup.extraDefaultLabel")}
+                        </span>
+                        <span>{money(pricing.extraCents)}</span>
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-between">
+                      <span>
+                        {t("admin.customers.detail.membership.setup.feeLine", { label: CARD_FEE_LABEL })}
+                      </span>
+                      <span>{money(pricing.feeCents)}</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-900">
+                      <span>{t("admin.customers.detail.sendStart.total")}</span>
+                      <span>
+                        {money(pricing.totalCents)}/{t("client.invoices.membership.perMonth")}
+                      </span>
+                    </div>
+                  </div>
 
                   <label className="mt-4 block">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                    <span className={sectionTitle}>
                       {t("admin.customers.detail.membership.setup.firstChargeLabel")}
                     </span>
                     <input
@@ -260,7 +329,7 @@ export default function MembershipSetupModal({
                       value={firstChargeOn}
                       min={todayDate}
                       onChange={(event) => setFirstChargeOn(event.target.value)}
-                      className="app-input mt-2 w-full bg-white px-4 py-2.5 text-sm"
+                      className={inputClass}
                     />
                   </label>
                   <p className="mt-2 text-xs text-slate-500">
@@ -268,10 +337,9 @@ export default function MembershipSetupModal({
                   </p>
                 </div>
 
+                {/* Entrega */}
                 <div className="mt-4 rounded-2xl border border-slate-200 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    {t("admin.customers.detail.membership.setup.deliveryLabel")}
-                  </p>
+                  <p className={sectionTitle}>{t("admin.customers.detail.membership.setup.deliveryLabel")}</p>
                   <div className="mt-3 space-y-2">
                     {deliveryOptions.map((option) => (
                       <label
@@ -284,7 +352,7 @@ export default function MembershipSetupModal({
                       >
                         <input
                           type="radio"
-                          name="delivery"
+                          name="membership-setup-delivery"
                           value={option.value}
                           checked={delivery === option.value}
                           disabled={option.disabled}
@@ -305,7 +373,7 @@ export default function MembershipSetupModal({
                   ) : null}
                   {delivery === "EMAIL_SCHEDULED" ? (
                     <label className="mt-3 block">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                      <span className={sectionTitle}>
                         {t("admin.customers.detail.membership.setup.sendDateLabel")}
                       </span>
                       <input
@@ -314,7 +382,7 @@ export default function MembershipSetupModal({
                         min={todayDate}
                         max={firstChargeOn || undefined}
                         onChange={(event) => setSendDate(event.target.value)}
-                        className="app-input mt-2 w-full bg-white px-4 py-2.5 text-sm"
+                        className={inputClass}
                       />
                     </label>
                   ) : null}

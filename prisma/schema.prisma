@@ -477,6 +477,9 @@ model Membership {
   stripePriceId        String
   amountCents          Int
   baseAmountCents      Int?
+  /// Cargo mensual adicional propio del cliente (p. ej. sistema de sal), aparte del servicio.
+  extraAmountCents     Int?
+  extraLabel           String?
   feeAmountCents       Int?
   interval             String           @default("MONTHLY")
   status               MembershipStatus @default(INCOMPLETE)
@@ -510,6 +513,9 @@ model MembershipSetup {
   propertyId              String
   membershipId            String?                 @unique
   baseAmountCents         Int
+  /// Cargo mensual adicional propio del cliente, con su concepto.
+  extraAmountCents        Int                     @default(0)
+  extraLabel              String?
   feeAmountCents          Int
   totalAmountCents        Int
   /// Fecha del primer cobro (9:00 en la zona horaria del negocio); después cada mes.

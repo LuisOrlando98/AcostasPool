@@ -91,6 +91,8 @@ export const CUSTOMER_DETAIL_INLINE_ERRORS = {
   membershipSetupEmailRequired: "admin.customers.detail.membership.setup.errors.emailRequired",
   membershipSetupFirstChargeInvalid: "admin.customers.detail.membership.setup.errors.firstChargeInvalid",
   membershipSetupSendDateInvalid: "admin.customers.detail.membership.setup.errors.sendDateInvalid",
+  membershipSetupPriceInvalid: "admin.customers.detail.membership.setup.errors.priceInvalid",
+  membershipSetupExtraInvalid: "admin.customers.detail.membership.setup.errors.extraInvalid",
 } as const;
 
 /**

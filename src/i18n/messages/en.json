@@ -1744,7 +1744,7 @@
           "noPropertyHint": "Add a property to record price and payment date."
         },
         "membership": {
-          "noServicePrice": "Set a service price on the primary property to enable autopay.",
+          "noServicePrice": "The customer needs a property to set up autopay.",
           "statusCanceling": "Ends after current period",
           "cancelPeriodEnd": "Cancel at period end",
           "cancelImmediate": "Cancel immediately",
@@ -1752,11 +1752,21 @@
           "sendSetupLink": "Or open the payment page directly (in-person)",
           "sendStartEmail": "Send service start email",
           "breakdown": "Service {{service}} + processing fee {{fee}}",
+          "breakdownExtra": "Service {{service}} + {{label}} {{extra}} + processing fee {{fee}}",
           "addFee": "Add processing fee (2.9% + $0.30)",
           "configure": "Set up membership",
           "setup": {
             "kicker": "Autopay",
             "title": "Set up membership",
+            "planHint": "Take your time choosing the plan: it's saved with everything else when you press the final button.",
+            "priceLabel": "Monthly service price",
+            "priceHint": "Prefilled with the price on file. If you change it, the customer record is updated with the new price.",
+            "extraLabelLabel": "Additional charge (description)",
+            "extraLabelPlaceholder": "E.g. Salt system, large pool...",
+            "extraAmountLabel": "Monthly amount",
+            "extraHint": "Optional. A monthly cost specific to this customer; shown as its own line on the charge.",
+            "extraDefaultLabel": "Additional charge",
+            "feeLine": "Processing fee ({{label}})",
             "firstChargeLabel": "First charge date",
             "firstChargeHint": "Prefilled with the payment day on file; you can change it. Billing repeats monthly on that date. If you pick today, the card is charged on activation.",
             "deliveryLabel": "How the card is collected",
@@ -1777,7 +1787,9 @@
               "generic": "Could not save the setup. Please try again.",
               "emailRequired": "The customer needs an email address to receive the link.",
               "firstChargeInvalid": "Choose a valid first charge date.",
-              "sendDateInvalid": "Choose a valid email send date."
+              "sendDateInvalid": "Choose a valid email send date.",
+              "priceInvalid": "Enter a valid monthly price greater than zero.",
+              "extraInvalid": "The additional amount is not valid (numbers only, e.g. 20 or 20.50)."
             }
           },
           "pending": {
@@ -3191,6 +3203,7 @@
       "subtitle": "Pool service at {{address}}. Save your card once and the monthly payment takes care of itself.",
       "service": "Monthly service",
       "fee": "Processing fee ({{percent}})",
+      "extraDefault": "Additional charge",
       "total": "Total monthly",
       "perMonth": "month",
       "firstCharge": "First charge: {{date}}. Then monthly on that date.",

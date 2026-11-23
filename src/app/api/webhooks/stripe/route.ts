@@ -74,12 +74,15 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     const period = subscriptionPeriod(subscription);
     const baseAmountCents = Number(metadata.baseAmountCents);
     const feeAmountCents = Number(metadata.feeAmountCents);
+    const parsedExtra = Number(metadata.extraAmountCents || "0");
+    const extraAmountCents = Number.isFinite(parsedExtra) && parsedExtra > 0 ? parsedExtra : 0;
+    const extraLabel = extraAmountCents > 0 ? metadata.extraLabel?.trim() || null : null;
     const hasFeeBreakdown = Number.isFinite(baseAmountCents) && Number.isFinite(feeAmountCents);
     const servicePrice =
       subscription.items.data.find((item) => item.price.unit_amount === baseAmountCents)
         ?.price ?? subscription.items.data[0]?.price;
     const totalAmountCents = hasFeeBreakdown
-      ? baseAmountCents + feeAmountCents
+      ? baseAmountCents + extraAmountCents + feeAmountCents
       : (servicePrice?.unit_amount ?? 0);
 
     const membershipSetupId = metadata.membershipSetupId || null;
@@ -101,6 +104,8 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         stripePriceId: servicePrice?.id ?? "",
         amountCents: totalAmountCents,
         baseAmountCents: hasFeeBreakdown ? baseAmountCents : null,
+        extraAmountCents: hasFeeBreakdown && extraAmountCents > 0 ? extraAmountCents : null,
+        extraLabel,
         feeAmountCents: hasFeeBreakdown ? feeAmountCents : null,
         status: mapStripeSubscriptionStatus(subscription.status),
         currentPeriodStart: period.start,

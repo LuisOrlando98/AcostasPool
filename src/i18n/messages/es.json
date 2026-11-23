@@ -1744,7 +1744,7 @@
           "noPropertyHint": "Agrega una propiedad para registrar precio y fecha de pago."
         },
         "membership": {
-          "noServicePrice": "Configura un precio de servicio en la propiedad principal para habilitar el cobro automatico.",
+          "noServicePrice": "El cliente necesita una propiedad para configurar el cobro automatico.",
           "statusCanceling": "Termina al finalizar el periodo actual",
           "cancelPeriodEnd": "Cancelar al finalizar el periodo",
           "cancelImmediate": "Cancelar de inmediato",
@@ -1752,11 +1752,21 @@
           "sendSetupLink": "O abrir la pagina de pago directamente (en persona)",
           "sendStartEmail": "Enviar correo de inicio de servicio",
           "breakdown": "Servicio {{service}} + cargo por procesamiento {{fee}}",
+          "breakdownExtra": "Servicio {{service}} + {{label}} {{extra}} + cargo por procesamiento {{fee}}",
           "addFee": "Agregar cargo por procesamiento (2.9% + $0.30)",
           "configure": "Configurar membresia",
           "setup": {
             "kicker": "Cobro automatico",
             "title": "Configurar membresia",
+            "planHint": "Elige el plan con calma: se guarda al pulsar el boton final junto con el resto.",
+            "priceLabel": "Precio mensual del servicio",
+            "priceHint": "Prellenado con el precio de la ficha. Si lo cambias, la ficha se actualiza con el nuevo precio.",
+            "extraLabelLabel": "Cargo adicional (concepto)",
+            "extraLabelPlaceholder": "Ej. Sistema de sal, piscina grande...",
+            "extraAmountLabel": "Importe mensual",
+            "extraHint": "Opcional. Un costo mensual propio de este cliente; aparece como linea aparte en el cobro.",
+            "extraDefaultLabel": "Cargo adicional",
+            "feeLine": "Cargo por procesamiento ({{label}})",
             "firstChargeLabel": "Fecha del primer cobro",
             "firstChargeHint": "Prellenada con el dia de pago de la ficha; puedes cambiarla. Despues se cobra cada mes en esa misma fecha. Si eliges hoy, la tarjeta se cobra al activar.",
             "deliveryLabel": "Como se recoge la tarjeta",
@@ -1777,7 +1787,9 @@
               "generic": "No se pudo guardar la configuracion. Intenta de nuevo.",
               "emailRequired": "El cliente necesita un correo para enviarle el enlace.",
               "firstChargeInvalid": "Elige una fecha valida para el primer cobro.",
-              "sendDateInvalid": "Elige una fecha valida para el envio del correo."
+              "sendDateInvalid": "Elige una fecha valida para el envio del correo.",
+              "priceInvalid": "Escribe un precio mensual valido mayor que cero.",
+              "extraInvalid": "El importe adicional no es valido (usa solo numeros, p. ej. 20 o 20.50)."
             }
           },
           "pending": {
@@ -3191,6 +3203,7 @@
       "subtitle": "Servicio de piscina en {{address}}. Guarda tu tarjeta una sola vez y el pago mensual se hace solo.",
       "service": "Servicio mensual",
       "fee": "Cargo por procesamiento ({{percent}})",
+      "extraDefault": "Cargo adicional",
       "total": "Total mensual",
       "perMonth": "mes",
       "firstCharge": "Primer cobro: {{date}}. Despues, cada mes en esa fecha.",

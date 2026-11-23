@@ -48,6 +48,7 @@ import {
   createMembershipSetup,
   sendMembershipSetupEmail,
 } from "@/lib/payments/membership-setup";
+import { parseAmountToCents } from "@/lib/payments/fee-math";
 import { BUSINESS_TIMEZONE, parseBusinessDateInput } from "@/lib/timezone";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
 import { getCompanySignatureUrl } from "@/lib/site-settings";
@@ -438,7 +439,17 @@ export async function createMembershipSetupAction(
   if (!parsed.success) {
     return translatedError(parsed.result);
   }
-  const { customerId, propertyId, firstChargeOn, delivery, sendDate } = parsed.data;
+  const {
+    customerId,
+    propertyId,
+    contractedServiceTierId,
+    servicePrice,
+    extraLabel,
+    extraAmount,
+    firstChargeOn,
+    delivery,
+    sendDate,
+  } = parsed.data;
 
   if (!(await findCustomerProperty(propertyId, customerId))) {
     return translatedError(failure(CUSTOMER_DETAIL_ERRORS.propertyNotFound));
@@ -447,8 +458,29 @@ export async function createMembershipSetupAction(
     where: { id: customerId },
     select: { email: true, contractedServiceTierId: true },
   });
-  if (!customer?.contractedServiceTierId) {
+  if (!customer) {
+    return translatedError(failure(CUSTOMER_DETAIL_ERRORS.customerNotFound));
+  }
+
+  // El plan se elige en el modal y se guarda aqui, junto con todo lo demas.
+  const tierId = contractedServiceTierId || customer.contractedServiceTierId;
+  if (!tierId) {
     return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.planRequired));
+  }
+  if (tierId !== customer.contractedServiceTierId) {
+    const tier = await prisma.serviceTier.findUnique({ where: { id: tierId }, select: { id: true } });
+    if (!tier) {
+      return translatedError(failure(CUSTOMER_DETAIL_ERRORS.planNotFound));
+    }
+  }
+
+  const servicePriceCents = parseAmountToCents(servicePrice);
+  if (servicePriceCents === null || servicePriceCents <= 0) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupPriceInvalid));
+  }
+  const extraAmountCents = parseAmountToCents(extraAmount);
+  if (extraAmountCents === null) {
+    return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.membershipSetupExtraInvalid));
   }
 
   const isEmailDelivery = delivery === "EMAIL_NOW" || delivery === "EMAIL_SCHEDULED";
@@ -468,11 +500,28 @@ export async function createMembershipSetupAction(
     }
   }
 
+  if (tierId !== customer.contractedServiceTierId) {
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { contractedServiceTierId: tierId },
+    });
+    // Propagar el paquete a trabajos y planes es secundario: si falla no debe
+    // impedir configurar la membresia.
+    try {
+      await syncCustomerServiceTierOnChange(customerId, customer.contractedServiceTierId);
+    } catch (error) {
+      console.error("[admin] syncCustomerServiceTierOnChange failed", error);
+    }
+  }
+
   let setupId: string;
   try {
     const setup = await createMembershipSetup({
       customerId,
       propertyId,
+      servicePriceCents,
+      extraAmountCents,
+      extraLabel: extraLabel || null,
       firstChargeOn: firstChargeAt,
       delivery: isEmailDelivery ? "EMAIL" : "IN_PERSON",
       scheduledSendAt,
