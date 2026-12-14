@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import HiringSection from "@/components/landing/HiringSection";
 import LandingFooter, { type LandingSocialLinks } from "@/components/landing/LandingFooter";
 import LandingHeader from "@/components/landing/LandingHeader";
 import {
@@ -1208,6 +1209,8 @@ export default function ClientLanding({
             </div>
           </div>
         </section>
+
+        <HiringSection language={language} revealAttribute={revealAttribute} />
       </main>
 
       <button

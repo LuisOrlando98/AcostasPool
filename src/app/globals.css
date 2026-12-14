@@ -4235,6 +4235,92 @@ summary.no-marker::marker {
   color: #b33b3b;
 }
 
+/* Sección "Estamos contratando" de la landing. */
+.lp-hiring-grid {
+  display: grid;
+  gap: 1.1rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .lp-hiring-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 1.4rem;
+  }
+}
+
+.lp-hiring-pitch {
+  padding: 1.4rem;
+  display: grid;
+  gap: 0.62rem;
+}
+
+.lp-hiring-kicker {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lp-brand);
+}
+
+.lp-hiring-pitch h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+}
+
+.lp-hiring-subtitle {
+  margin: 0;
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+
+.lp-hiring-text {
+  margin: 0;
+  color: var(--lp-muted);
+  line-height: 1.6;
+}
+
+.lp-hiring-perks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.42rem;
+}
+
+.lp-hiring-perks li {
+  position: relative;
+  padding-left: 1.3rem;
+  color: var(--lp-muted);
+  line-height: 1.5;
+}
+
+.lp-hiring-perks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.44em;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--lp-brand);
+}
+
+.lp-hiring-promise {
+  margin: 0.2rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.74rem;
+  border: 1px solid color-mix(in srgb, var(--lp-brand) 32%, var(--lp-border));
+  background: color-mix(in srgb, var(--lp-brand) 10%, var(--lp-surface));
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+
+.lp-hiring-form {
+  padding: 1.4rem;
+}
+
 .lp-contact-grid-v2 {
   display: grid;
   gap: 0.72rem;

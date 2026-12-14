@@ -12,6 +12,7 @@ export const LANDING_SECTION_NAV_ITEMS = [
   { id: "gallery" },
   { id: "video" },
   { id: "reviews" },
+  { id: "hiring" },
 ] as const;
 
 export type LandingSectionId = (typeof LANDING_SECTION_NAV_ITEMS)[number]["id"];
@@ -58,6 +59,7 @@ export const LANDING_SHELL_COPY: Record<LandingLocale, LandingShellCopy> = {
       gallery: "Gallery",
       video: "Video",
       reviews: "Reviews",
+      hiring: "We're hiring",
       about: "About",
       contact: "Contact",
       login: "Log in",
@@ -87,6 +89,7 @@ export const LANDING_SHELL_COPY: Record<LandingLocale, LandingShellCopy> = {
       gallery: "Galería",
       video: "Video",
       reviews: "Reseñas",
+      hiring: "Empleo",
       about: "Nosotros",
       contact: "Contacto",
       login: "Acceso",

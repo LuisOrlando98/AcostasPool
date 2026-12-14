@@ -18,7 +18,7 @@ import {
 
 // Tests de caracterizacion: fijan el comportamiento ACTUAL del modulo antes de refactorizar.
 
-const EXPECTED_TEMPLATE_COUNT = 12;
+const EXPECTED_TEMPLATE_COUNT = 13;
 const TOKEN_PATTERN = /{{\s*([a-zA-Z0-9_]+)\s*}}/g;
 const PARAGRAPH_OPEN = '<p style="margin:0 0 12px;color:#334155;line-height:1.65;">';
 const DEFAULT_ORIGIN = "https://acostaspool.com";
@@ -30,7 +30,7 @@ function collectTokens(content: EmailTemplateContent): string[] {
 }
 
 describe("EMAIL_TEMPLATE_IDS y EMAIL_TEMPLATE_DEFINITIONS", () => {
-  it("define 12 ids unicos y una definicion completa para cada uno", () => {
+  it("define 13 ids unicos y una definicion completa para cada uno", () => {
     expect(EMAIL_TEMPLATE_IDS).toHaveLength(EXPECTED_TEMPLATE_COUNT);
     expect(new Set(EMAIL_TEMPLATE_IDS).size).toBe(EXPECTED_TEMPLATE_COUNT);
 
