@@ -50,6 +50,7 @@ const libMocks = vi.hoisted(() => ({
   sendContractReadyEmail: vi.fn(async () => ({ ok: true as const })),
   sendMembershipStartEmail: vi.fn(async () => ({ ok: true as const })),
   cancelMembership: vi.fn(),
+  cancelAllCustomerMembershipsForDeletion: vi.fn(),
   applyFeeToMembership: vi.fn(),
   getCompanySignatureUrl: vi.fn(async () => null),
   loadCustomerForContract: vi.fn(),
@@ -112,6 +113,8 @@ vi.mock("@/lib/contracts/service", () => ({
 }));
 vi.mock("@/lib/payments/cancel", () => ({
   cancelMembership: libMocks.cancelMembership,
+  cancelAllCustomerMembershipsForDeletion:
+    libMocks.cancelAllCustomerMembershipsForDeletion,
 }));
 vi.mock("@/lib/payments/notify", () => ({
   sendMembershipStartEmail: libMocks.sendMembershipStartEmail,
@@ -150,7 +153,6 @@ import {
   CUSTOMER_DETAIL_ERRORS,
   CUSTOMER_DETAIL_INLINE_ERRORS,
 } from "@/components/customers/forms/action-result";
-import { CustomerHasFinancialRecordsError } from "@/lib/customers/delete-customer";
 
 const CUSTOMER_ID = "customer_1";
 const PROPERTY_ID = "property_1";
@@ -192,6 +194,10 @@ const validPropertyFields = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  libMocks.cancelAllCustomerMembershipsForDeletion.mockResolvedValue({
+    ok: true,
+    canceled: 0,
+  });
   dbMock.property.findUnique.mockResolvedValue({ customerId: CUSTOMER_ID, address: CURRENT_ADDRESS });
   dbMock.serviceTier.count.mockResolvedValue(ONE_JOB);
   dbMock.serviceTier.findFirst.mockResolvedValue({ id: TIER_ID, checklist: [] });
@@ -384,6 +390,9 @@ describe("deleteCustomer", () => {
       customer: { id: CUSTOMER_ID, userId: "user_1", email: "ana@example.com", nombre: "Ana", apellidos: "Perez" },
       removedJobs: ONE_JOB,
       removedPlans: NO_ROWS,
+      removedContracts: NO_ROWS,
+      removedPayments: NO_ROWS,
+      removedMemberships: NO_ROWS,
       deletedUserId: "user_1",
     });
 
@@ -408,6 +417,11 @@ describe("deleteCustomer", () => {
         linkedUserId: "user_1",
         fullName: "Ana Perez",
         removedJobs: ONE_JOB,
+        removedPlans: NO_ROWS,
+        removedContracts: NO_ROWS,
+        removedPayments: NO_ROWS,
+        removedMemberships: NO_ROWS,
+        stripeMembershipsCanceled: NO_ROWS,
       },
     });
   });
@@ -617,16 +631,40 @@ describe("updateProperty (equipamiento y estado de la piscina)", () => {
   });
 });
 
-describe("deleteCustomer (registros financieros)", () => {
-  it("bloquea el borrado cuando el cliente tiene contratos, pagos o membresías", async () => {
+describe("deleteCustomer (cobro automático en Stripe)", () => {
+  it("cancela las membresías en Stripe antes de borrar nada", async () => {
     // Arrange
-    libMocks.deleteCustomerWithRelations.mockRejectedValue(
-      new CustomerHasFinancialRecordsError({
-        contracts: 1,
-        payments: 0,
-        memberships: 2,
-      })
+    libMocks.deleteCustomerWithRelations.mockResolvedValue(null);
+
+    // Act
+    await redirectOf(
+      deleteCustomer(
+        null,
+        formOf({
+          customerId: CUSTOMER_ID,
+          confirmDelete: "yes",
+          typedConfirmation: "eliminar",
+        })
+      )
     );
+
+    // Assert
+    expect(
+      libMocks.cancelAllCustomerMembershipsForDeletion
+    ).toHaveBeenCalledWith(CUSTOMER_ID);
+    expect(
+      libMocks.cancelAllCustomerMembershipsForDeletion.mock
+        .invocationCallOrder[0]
+    ).toBeLessThan(
+      libMocks.deleteCustomerWithRelations.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("no borra nada cuando la cancelación en Stripe falla", async () => {
+    // Arrange
+    libMocks.cancelAllCustomerMembershipsForDeletion.mockResolvedValue({
+      ok: false,
+    });
 
     // Act
     const result = await deleteCustomer(
@@ -641,8 +679,9 @@ describe("deleteCustomer (registros financieros)", () => {
     // Assert
     expect(result).toEqual({
       ok: false,
-      error: CUSTOMER_DETAIL_ERRORS.hasFinancialRecords,
+      error: CUSTOMER_DETAIL_ERRORS.billingCancelFailed,
     });
+    expect(libMocks.deleteCustomerWithRelations).not.toHaveBeenCalled();
     expect(navigationMock.redirect).not.toHaveBeenCalled();
   });
 

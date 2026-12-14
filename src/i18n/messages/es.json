@@ -1703,7 +1703,7 @@
           "dateInvalid": "La fecha o la hora no son válidas.",
           "technicianRequired": "Selecciona un técnico.",
           "durationInvalid": "La duración estimada debe ser un número entero de minutos (0 o más).",
-          "hasFinancialRecords": "Este cliente tiene contratos, pagos o membresías y no puede eliminarse. Desactívalo en su lugar."
+          "billingCancelFailed": "No se pudo cancelar el cobro automático de este cliente en Stripe, así que no se eliminó nada. Revisa sus membresías e inténtalo de nuevo."
         },
         "invoices": {
           "sort": {
@@ -1717,10 +1717,26 @@
         "delete": {
           "kicker": "Accion permanente",
           "title": "Eliminar este cliente?",
-          "description": "Escribe la palabra {{keyword}} para confirmar que eliminaras este cliente, su portal de usuario, propiedades, trabajos, facturas, planes, documentos y cualquier registro historico relacionado.",
+          "description": "Estas a punto de eliminar este cliente de forma permanente. Junto con el cliente se borrara todo lo siguiente:",
           "inputLabel": "Escribe \"{{keyword}}\" para continuar",
           "irreversible": "Esta accion no se puede deshacer.",
-          "pending": "Eliminando..."
+          "pending": "Eliminando...",
+          "summary": {
+            "portalUser": "Su cuenta de acceso al portal de clientes",
+            "properties": "{{count}} propiedades / piscinas",
+            "jobs": "{{count}} trabajos (historial de servicios)",
+            "photos": "{{count}} fotos de trabajos",
+            "plans": "{{count}} planes de servicio recurrentes",
+            "invoices": "{{count}} facturas",
+            "documents": "{{count}} documentos y archivos del repositorio",
+            "contracts": "{{count}} contratos de servicio",
+            "payments": "{{count}} pagos registrados (historial contable)",
+            "memberships": "{{count}} membresias",
+            "notifications": "{{count}} notificaciones",
+            "emailLogs": "{{count}} correos del historial"
+          },
+          "billingWarning": "Este cliente tiene {{count}} membresia(s) con cobro automatico: se cancelaran en Stripe antes de borrar. Si la cancelacion falla, no se borrara nada.",
+          "financialWarning": "Los pagos y contratos son registros contables: una vez eliminados no podras consultarlos para reportes ni impuestos."
         },
         "profileFields": {
           "name": "Nombre",

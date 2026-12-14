@@ -4,10 +4,12 @@ import { useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import AppModal from "@/components/ui/AppModal";
 import { useI18n } from "@/i18n/client";
+import type { CustomerDeletionImpact } from "@/lib/customers/delete-impact";
 import { DELETE_CONFIRMATION_KEYWORDS } from "./forms/delete-confirmation";
 
 type Props = {
   customerId: string;
+  impact?: CustomerDeletionImpact | null;
   deleteCustomerAction: (formData: FormData) => Promise<void>;
   className: string;
 };
@@ -44,8 +46,24 @@ function SubmitDeleteButton({
   );
 }
 
+/** Claves de `delete.summary` para cada contador del impacto, en orden de UI. */
+const IMPACT_SUMMARY_ROWS = [
+  ["properties", (impact: CustomerDeletionImpact) => impact.properties],
+  ["jobs", (impact: CustomerDeletionImpact) => impact.jobs],
+  ["photos", (impact: CustomerDeletionImpact) => impact.photos],
+  ["plans", (impact: CustomerDeletionImpact) => impact.servicePlans],
+  ["invoices", (impact: CustomerDeletionImpact) => impact.invoices],
+  ["documents", (impact: CustomerDeletionImpact) => impact.documents],
+  ["contracts", (impact: CustomerDeletionImpact) => impact.contracts],
+  ["payments", (impact: CustomerDeletionImpact) => impact.payments],
+  ["memberships", (impact: CustomerDeletionImpact) => impact.memberships],
+  ["notifications", (impact: CustomerDeletionImpact) => impact.notifications],
+  ["emailLogs", (impact: CustomerDeletionImpact) => impact.emailLogs],
+] as const;
+
 export default function DeleteCustomerButton({
   customerId,
+  impact,
   deleteCustomerAction,
   className,
 }: Props) {
@@ -65,6 +83,23 @@ export default function DeleteCustomerButton({
     setOpen(false);
     setConfirmationText("");
   };
+
+  const impactItems = impact
+    ? [
+        ...(impact.hasPortalUser
+          ? [t("admin.customers.detail.delete.summary.portalUser")]
+          : []),
+        ...IMPACT_SUMMARY_ROWS.filter(([, countOf]) => countOf(impact) > 0).map(
+          ([key, countOf]) =>
+            t(`admin.customers.detail.delete.summary.${key}`, {
+              count: countOf(impact),
+            })
+        ),
+      ]
+    : [];
+  const hasFinancialRecords = Boolean(
+    impact && (impact.payments > 0 || impact.contracts > 0 || impact.memberships > 0)
+  );
 
   return (
     <>
@@ -109,7 +144,7 @@ export default function DeleteCustomerButton({
                 {t("admin.customers.detail.delete.title")}
               </h2>
               <p id={descriptionId} className="mt-2 text-sm leading-6 text-slate-600">
-                {t("admin.customers.detail.delete.description", { keyword })}
+                {t("admin.customers.detail.delete.description")}
               </p>
             </div>
             <button
@@ -135,6 +170,34 @@ export default function DeleteCustomerButton({
               </svg>
             </button>
           </div>
+
+          {impactItems.length > 0 ? (
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <ul className="space-y-1.5 text-sm text-slate-700">
+                {impactItems.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              {impact && impact.activeMemberships > 0 ? (
+                <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800">
+                  {t("admin.customers.detail.delete.billingWarning", {
+                    count: impact.activeMemberships,
+                  })}
+                </p>
+              ) : null}
+              {hasFinancialRecords ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  {t("admin.customers.detail.delete.financialWarning")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <form action={deleteCustomerAction} className="mt-5 space-y-4">
             <input type="hidden" name="customerId" value={customerId} />

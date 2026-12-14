@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  CustomerHasFinancialRecordsError,
   deleteCustomerWithRelations,
   type DeleteCustomerDb,
 } from "@/lib/customers/delete-customer";
@@ -9,6 +8,9 @@ const CUSTOMER_ID = "customer_1";
 const USER_ID = "user_1";
 const REMOVED_JOBS = 3;
 const REMOVED_PLANS = 2;
+const REMOVED_CONTRACTS = 1;
+const REMOVED_PAYMENTS = 5;
+const REMOVED_MEMBERSHIPS = 1;
 
 const customerRecord = {
   id: CUSTOMER_ID,
@@ -25,14 +27,20 @@ function buildTx() {
       delete: vi.fn().mockResolvedValue(customerRecord),
     },
     job: { deleteMany: vi.fn().mockResolvedValue({ count: REMOVED_JOBS }) },
-    // Registros `Restrict` que bloquean el borrado: sin ellos, cero.
-    serviceContract: { count: vi.fn().mockResolvedValue(0) },
-    payment: { count: vi.fn().mockResolvedValue(0) },
-    membership: { count: vi.fn().mockResolvedValue(0) },
+    // Registros contables `Restrict`: se borran explícitamente, nunca en cascada.
+    serviceContract: {
+      deleteMany: vi.fn().mockResolvedValue({ count: REMOVED_CONTRACTS }),
+    },
+    payment: {
+      deleteMany: vi.fn().mockResolvedValue({ count: REMOVED_PAYMENTS }),
+    },
+    membership: {
+      deleteMany: vi.fn().mockResolvedValue({ count: REMOVED_MEMBERSHIPS }),
+    },
     servicePlan: { deleteMany: vi.fn().mockResolvedValue({ count: REMOVED_PLANS }) },
     user: { delete: vi.fn().mockResolvedValue({ id: USER_ID }) },
     auditLog: { deleteMany: vi.fn(), updateMany: vi.fn() },
-    // Tablas que hoy se borraban a mano y ahora caen en cascada: no deben tocarse.
+    // Tablas que el esquema borra o desvincula en cascada: no deben tocarse.
     property: { deleteMany: vi.fn() },
     invoice: { deleteMany: vi.fn() },
     notification: { deleteMany: vi.fn(), updateMany: vi.fn() },
@@ -42,6 +50,7 @@ function buildTx() {
     techDigestItem: { deleteMany: vi.fn() },
     passwordResetToken: { deleteMany: vi.fn() },
     notificationPreference: { deleteMany: vi.fn() },
+    membershipSetup: { deleteMany: vi.fn() },
   };
 }
 
@@ -55,6 +64,12 @@ function buildDb(tx: Tx) {
 
 function callOrder(tx: Tx) {
   const calls: Array<[string, number]> = [
+    ["payment.deleteMany", tx.payment.deleteMany.mock.invocationCallOrder[0]],
+    ["membership.deleteMany", tx.membership.deleteMany.mock.invocationCallOrder[0]],
+    [
+      "serviceContract.deleteMany",
+      tx.serviceContract.deleteMany.mock.invocationCallOrder[0],
+    ],
     ["job.deleteMany", tx.job.deleteMany.mock.invocationCallOrder[0]],
     ["servicePlan.deleteMany", tx.servicePlan.deleteMany.mock.invocationCallOrder[0]],
     ["customer.delete", tx.customer.delete.mock.invocationCallOrder[0]],
@@ -84,13 +99,16 @@ describe("deleteCustomerWithRelations", () => {
     // Assert
     expect(outcome).toBeNull();
     expect($transaction).toHaveBeenCalledTimes(1);
+    expect(tx.payment.deleteMany).not.toHaveBeenCalled();
+    expect(tx.membership.deleteMany).not.toHaveBeenCalled();
+    expect(tx.serviceContract.deleteMany).not.toHaveBeenCalled();
     expect(tx.job.deleteMany).not.toHaveBeenCalled();
     expect(tx.servicePlan.deleteMany).not.toHaveBeenCalled();
     expect(tx.customer.delete).not.toHaveBeenCalled();
     expect(tx.user.delete).not.toHaveBeenCalled();
   });
 
-  it("borra trabajos y planes antes que el cliente y después el usuario vinculado", async () => {
+  it("borra pagos, membresías, contratos, trabajos y planes antes que el cliente y después el usuario", async () => {
     // Arrange
     tx.customer.findUnique.mockResolvedValue(customerRecord);
     const { db } = buildDb(tx);
@@ -100,21 +118,34 @@ describe("deleteCustomerWithRelations", () => {
 
     // Assert
     expect(callOrder(tx)).toEqual([
+      "payment.deleteMany",
+      "membership.deleteMany",
+      "serviceContract.deleteMany",
       "job.deleteMany",
       "servicePlan.deleteMany",
       "customer.delete",
       "user.delete",
     ]);
-    expect(tx.job.deleteMany).toHaveBeenCalledWith({ where: { customerId: CUSTOMER_ID } });
-    expect(tx.servicePlan.deleteMany).toHaveBeenCalledWith({
-      where: { customerId: CUSTOMER_ID },
-    });
+    for (const delegate of [
+      tx.payment,
+      tx.membership,
+      tx.serviceContract,
+      tx.job,
+      tx.servicePlan,
+    ]) {
+      expect(delegate.deleteMany).toHaveBeenCalledWith({
+        where: { customerId: CUSTOMER_ID },
+      });
+    }
     expect(tx.customer.delete).toHaveBeenCalledWith({ where: { id: CUSTOMER_ID } });
     expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: USER_ID } });
     expect(outcome).toEqual({
       customer: customerRecord,
       removedJobs: REMOVED_JOBS,
       removedPlans: REMOVED_PLANS,
+      removedContracts: REMOVED_CONTRACTS,
+      removedPayments: REMOVED_PAYMENTS,
+      removedMemberships: REMOVED_MEMBERSHIPS,
       deletedUserId: USER_ID,
     });
   });
@@ -139,6 +170,7 @@ describe("deleteCustomerWithRelations", () => {
       tx.techDigestItem,
       tx.passwordResetToken,
       tx.notificationPreference,
+      tx.membershipSetup,
     ]) {
       expect(delegate.deleteMany).not.toHaveBeenCalled();
     }
@@ -158,70 +190,6 @@ describe("deleteCustomerWithRelations", () => {
     expect(tx.user.delete).not.toHaveBeenCalled();
     expect(outcome?.deletedUserId).toBeNull();
     expect(outcome?.customer.userId).toBeNull();
-  });
-
-  it.each([
-    ["contratos de servicio", "serviceContract"],
-    ["pagos", "payment"],
-    ["membresías", "membership"],
-  ] as const)(
-    "no borra nada cuando el cliente tiene %s",
-    async (_label, delegate) => {
-      // Arrange
-      tx.customer.findUnique.mockResolvedValue(customerRecord);
-      tx[delegate].count.mockResolvedValue(1);
-      const { db } = buildDb(tx);
-
-      // Act & Assert
-      await expect(deleteCustomerWithRelations(db, CUSTOMER_ID)).rejects.toBeInstanceOf(
-        CustomerHasFinancialRecordsError
-      );
-      expect(tx.job.deleteMany).not.toHaveBeenCalled();
-      expect(tx.servicePlan.deleteMany).not.toHaveBeenCalled();
-      expect(tx.customer.delete).not.toHaveBeenCalled();
-      expect(tx.user.delete).not.toHaveBeenCalled();
-    }
-  );
-
-  it("informa de cuántos registros financieros bloquean el borrado", async () => {
-    // Arrange
-    tx.customer.findUnique.mockResolvedValue(customerRecord);
-    tx.serviceContract.count.mockResolvedValue(2);
-    tx.payment.count.mockResolvedValue(5);
-    tx.membership.count.mockResolvedValue(1);
-    const { db } = buildDb(tx);
-
-    // Act
-    const error = await deleteCustomerWithRelations(db, CUSTOMER_ID).catch(
-      (caught: unknown) => caught
-    );
-
-    // Assert
-    expect(error).toBeInstanceOf(CustomerHasFinancialRecordsError);
-    expect((error as CustomerHasFinancialRecordsError).counts).toEqual({
-      contracts: 2,
-      payments: 5,
-      memberships: 1,
-    });
-  });
-
-  it("comprueba los registros financieros antes de borrar nada", async () => {
-    // Arrange
-    tx.customer.findUnique.mockResolvedValue(customerRecord);
-    const { db } = buildDb(tx);
-
-    // Act
-    await deleteCustomerWithRelations(db, CUSTOMER_ID);
-
-    // Assert
-    for (const delegate of [tx.serviceContract, tx.payment, tx.membership]) {
-      expect(delegate.count).toHaveBeenCalledWith({
-        where: { customerId: CUSTOMER_ID },
-      });
-      expect(delegate.count.mock.invocationCallOrder[0]).toBeLessThan(
-        tx.job.deleteMany.mock.invocationCallOrder[0]
-      );
-    }
   });
 
   it("propaga el error de la transacción sin tragarlo", async () => {

@@ -1703,7 +1703,7 @@
           "dateInvalid": "The date or time is not valid.",
           "technicianRequired": "Select a technician.",
           "durationInvalid": "The estimated duration must be a whole number of minutes (0 or more).",
-          "hasFinancialRecords": "This customer has contracts, payments or memberships and cannot be deleted. Archive it instead."
+          "billingCancelFailed": "This customer's automatic billing could not be canceled in Stripe, so nothing was deleted. Review their memberships and try again."
         },
         "invoices": {
           "sort": {
@@ -1717,10 +1717,26 @@
         "delete": {
           "kicker": "Permanent action",
           "title": "Delete this customer?",
-          "description": "Type the word {{keyword}} to confirm that you will delete this customer, their portal user, properties, jobs, invoices, plans, documents, and any related historical records.",
+          "description": "You are about to permanently delete this customer. Along with the customer, all of the following will be erased:",
           "inputLabel": "Type \"{{keyword}}\" to continue",
           "irreversible": "This action cannot be undone.",
-          "pending": "Deleting..."
+          "pending": "Deleting...",
+          "summary": {
+            "portalUser": "Their customer portal account",
+            "properties": "{{count}} properties / pools",
+            "jobs": "{{count}} jobs (service history)",
+            "photos": "{{count}} job photos",
+            "plans": "{{count}} recurring service plans",
+            "invoices": "{{count}} invoices",
+            "documents": "{{count}} documents and repository files",
+            "contracts": "{{count}} service contracts",
+            "payments": "{{count}} recorded payments (accounting history)",
+            "memberships": "{{count}} memberships",
+            "notifications": "{{count}} notifications",
+            "emailLogs": "{{count}} email history records"
+          },
+          "billingWarning": "This customer has {{count}} membership(s) with automatic billing: they will be canceled in Stripe before deleting. If cancellation fails, nothing will be deleted.",
+          "financialWarning": "Payments and contracts are accounting records: once deleted you will no longer be able to consult them for reports or taxes."
         },
         "profileFields": {
           "name": "Name",

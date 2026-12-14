@@ -39,7 +39,7 @@ const ERROR_NAMES = [
   "inviteFailed",
   "propertyHasJobs",
   "propertyHasPlans",
-  "hasFinancialRecords",
+  "billingCancelFailed",
   "confirmationMismatch",
   "firstNameRequired",
   "phoneInvalid",

@@ -35,6 +35,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { resolveParams } from "@/lib/utils/params";
 import { getServiceTiers } from "@/lib/service-tiers";
 import { formatCustomerName } from "@/lib/customers/format";
+import { getCustomerDeletionImpact } from "@/lib/customers/delete-impact";
 import { readPoolCondition } from "@/lib/customers/pool-condition";
 import { computeMembershipFeeCents } from "@/lib/payments/fees";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
@@ -233,6 +234,7 @@ export default async function CustomerDetailPage({
   }
 
   const customerName = formatCustomerName(customer);
+  const deletionImpact = await getCustomerDeletionImpact(customer.id);
   const now = new Date();
   const inviteTokens = customer.user?.passwordResetTokens ?? [];
   const hasPendingInvite = inviteTokens.some(
@@ -628,6 +630,7 @@ export default async function CustomerDetailPage({
             <div className="flex justify-end">
               <DeleteCustomerButton
                 customerId={customer.id}
+                impact={deletionImpact}
                 deleteCustomerAction={deleteCustomerFormAction}
                 className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
               />

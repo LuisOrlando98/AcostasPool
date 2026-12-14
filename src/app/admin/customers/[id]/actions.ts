@@ -25,10 +25,8 @@ import {
 import { prisma } from "@/lib/db";
 import { logAuditEvent } from "@/lib/audit/log";
 import { requireRole } from "@/lib/auth/guards";
-import {
-  CustomerHasFinancialRecordsError,
-  deleteCustomerWithRelations,
-} from "@/lib/customers/delete-customer";
+import { deleteCustomerWithRelations } from "@/lib/customers/delete-customer";
+import { cancelAllCustomerMembershipsForDeletion } from "@/lib/payments/cancel";
 import { formatCustomerName } from "@/lib/customers/format";
 import { sendCustomerInvite } from "@/lib/customers/invite";
 import {
@@ -293,19 +291,15 @@ export async function deleteCustomer(
   }
   const { customerId } = parsed.data;
 
-  // Contratos, pagos y membresías son `Restrict`: el borrado se aborta entero.
-  const outcome = await deleteCustomerWithRelations(prisma, customerId).catch(
-    (error: unknown) => {
-      if (error instanceof CustomerHasFinancialRecordsError) {
-        return error;
-      }
-      throw error;
-    }
-  );
-  if (outcome instanceof CustomerHasFinancialRecordsError) {
-    console.error("Customer delete blocked:", customerId, outcome.counts);
-    return failure(CUSTOMER_DETAIL_ERRORS.hasFinancialRecords);
+  // Nunca se borra un cliente con un cobro automático vivo en Stripe: primero
+  // se cancelan sus membresías y, si alguna no se puede cancelar, se aborta
+  // sin tocar nada.
+  const billing = await cancelAllCustomerMembershipsForDeletion(customerId);
+  if (!billing.ok) {
+    return failure(CUSTOMER_DETAIL_ERRORS.billingCancelFailed);
   }
+
+  const outcome = await deleteCustomerWithRelations(prisma, customerId);
   if (!outcome) {
     redirect(CUSTOMERS_LIST_PATH);
   }
@@ -320,6 +314,11 @@ export async function deleteCustomer(
       linkedUserId: outcome.customer.userId,
       fullName: formatCustomerName(outcome.customer),
       removedJobs: outcome.removedJobs,
+      removedPlans: outcome.removedPlans,
+      removedContracts: outcome.removedContracts,
+      removedPayments: outcome.removedPayments,
+      removedMemberships: outcome.removedMemberships,
+      stripeMembershipsCanceled: billing.canceled,
     },
   });
 

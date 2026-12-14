@@ -15,38 +15,11 @@ export type DeleteCustomerOutcome = {
   customer: DeletedCustomerSummary;
   removedJobs: number;
   removedPlans: number;
+  removedContracts: number;
+  removedPayments: number;
+  removedMemberships: number;
   deletedUserId: string | null;
 };
-
-/** Registros financieros que el esquema protege con `onDelete: Restrict`. */
-export type CustomerFinancialRecordCounts = {
-  contracts: number;
-  payments: number;
-  memberships: number;
-};
-
-/**
- * El cliente tiene contratos de servicio, pagos o membresías. Son registros
- * contables: el esquema los declara `Restrict` para que no desaparezcan con el
- * cliente, así que el borrado se aborta entero (la transacción no llega a
- * tocar nada) y el admin debe desactivar la cuenta en su lugar.
- */
-export class CustomerHasFinancialRecordsError extends Error {
-  readonly counts: CustomerFinancialRecordCounts;
-
-  constructor(counts: CustomerFinancialRecordCounts) {
-    super(
-      `Customer has financial records: ${counts.contracts} contracts, ` +
-        `${counts.payments} payments, ${counts.memberships} memberships`
-    );
-    this.name = "CustomerHasFinancialRecordsError";
-    this.counts = counts;
-  }
-}
-
-export function hasFinancialRecords(counts: CustomerFinancialRecordCounts) {
-  return counts.contracts > 0 || counts.payments > 0 || counts.memberships > 0;
-}
 
 const DELETED_CUSTOMER_SELECT = {
   id: true,
@@ -64,10 +37,15 @@ const DELETED_CUSTOMER_SELECT = {
  *   con Property es `Restrict`: la cascada Customer -> Property fallaría si
  *   aún existieran. Al borrar los Job caen en cascada JobPhoto y
  *   TechDigestItem, e Invoice/EmailLog quedan con `jobId` a null.
- * - ServiceContract, Payment y Membership son `Restrict`: si el cliente tiene
- *   alguno se lanza `CustomerHasFinancialRecordsError` y no se borra nada.
+ * - ServiceContract, Payment y Membership son `Restrict` en el esquema para
+ *   que ninguna cascada los borre por accidente, así que aquí se eliminan de
+ *   forma explícita y deliberada, dentro de la misma transacción. El admin ya
+ *   confirmó en el modal que entiende que son registros contables. Las
+ *   membresías deben cancelarse en Stripe ANTES de llamar a esta función
+ *   (ver `cancelAllCustomerMembershipsForDeletion`): si no, el cobro
+ *   automático seguiría vivo sin registro local.
  * - Al borrar el Customer caen en cascada Property, Invoice, CustomerDocument,
- *   Notification y EmailLog.
+ *   Notification, EmailLog y MembershipSetup.
  * - Al borrar el User caen en cascada PasswordResetToken y
  *   NotificationPreference; AuditLog, Notification.actorUserId,
  *   CustomerDocument.uploadedByUserId y Job.requestedByUserId pasan a null.
@@ -89,19 +67,17 @@ export async function deleteCustomerWithRelations(
       return null;
     }
 
-    const [contracts, payments, memberships] = await Promise.all([
-      tx.serviceContract.count({ where: { customerId } }),
-      tx.payment.count({ where: { customerId } }),
-      tx.membership.count({ where: { customerId } }),
-    ]);
-    const counts: CustomerFinancialRecordCounts = {
-      contracts,
-      payments,
-      memberships,
-    };
-    if (hasFinancialRecords(counts)) {
-      throw new CustomerHasFinancialRecordsError(counts);
-    }
+    // Pagos antes que membresías: Payment.membershipId es SetNull y así se
+    // evita reescribir filas que van a desaparecer de todos modos.
+    const removedPayments = await tx.payment.deleteMany({
+      where: { customerId },
+    });
+    const removedMemberships = await tx.membership.deleteMany({
+      where: { customerId },
+    });
+    const removedContracts = await tx.serviceContract.deleteMany({
+      where: { customerId },
+    });
 
     const removedJobs = await tx.job.deleteMany({ where: { customerId } });
     const removedPlans = await tx.servicePlan.deleteMany({ where: { customerId } });
@@ -115,6 +91,9 @@ export async function deleteCustomerWithRelations(
       customer,
       removedJobs: removedJobs.count,
       removedPlans: removedPlans.count,
+      removedContracts: removedContracts.count,
+      removedPayments: removedPayments.count,
+      removedMemberships: removedMemberships.count,
       deletedUserId: customer.userId,
     };
   });
