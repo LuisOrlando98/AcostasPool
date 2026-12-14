@@ -3091,8 +3091,42 @@
       "subtitle": "Ingresos, membresias y actividad de pagos de todo el negocio.",
       "tabs": {
         "dashboard": "Panel",
+        "stripe": "Stripe",
         "invoices": "Facturas",
         "servicePayment": "Info de servicio y pago"
+      },
+      "stripe": {
+        "title": "Transacciones en Stripe",
+        "subtitle": "Lectura en vivo desde Stripe: cada cobro con su estado real, aunque un webhook se haya perdido.",
+        "tableTitle": "Ultimas transacciones",
+        "tableSubtitle": "De la mas reciente a la mas antigua, directamente de la API de Stripe.",
+        "table": {
+          "date": "Fecha",
+          "customer": "Cliente",
+          "amount": "Monto",
+          "status": "Estado en Stripe",
+          "method": "Metodo",
+          "recorded": "Registro local",
+          "receipt": "Recibo",
+          "receiptLink": "Ver recibo"
+        },
+        "statuses": {
+          "succeeded": "Cobrado",
+          "processing": "Procesando",
+          "requires_payment_method": "Pago fallido",
+          "requires_action": "Requiere accion del cliente",
+          "requires_confirmation": "Pendiente de confirmar",
+          "requires_capture": "Pendiente de captura",
+          "canceled": "Cancelado",
+          "refunded": "Reembolsado"
+        },
+        "recordedYes": "Registrado",
+        "recordedNo": "Sin registro local",
+        "unknownCustomer": "Cliente no vinculado",
+        "empty": "No hay transacciones en Stripe todavia.",
+        "loadMore": "Cargar mas",
+        "notConfigured": "Stripe no esta configurado en este entorno (falta STRIPE_SECRET_KEY).",
+        "fetchFailed": "No se pudieron cargar las transacciones desde Stripe. Intentalo de nuevo en unos segundos."
       },
       "filters": {
         "showing": "Mostrando",

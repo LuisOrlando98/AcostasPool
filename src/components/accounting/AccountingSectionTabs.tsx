@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 
-type TabKey = "dashboard" | "invoices" | "servicePayment";
+type TabKey = "dashboard" | "stripe" | "invoices" | "servicePayment";
 
 const tabs: Array<{
   href: string;
@@ -15,6 +15,11 @@ const tabs: Array<{
     href: "/admin/accounting",
     key: "dashboard",
     match: (pathname) => pathname === "/admin/accounting",
+  },
+  {
+    href: "/admin/accounting/stripe",
+    key: "stripe",
+    match: (pathname) => pathname === "/admin/accounting/stripe",
   },
   {
     href: "/admin/invoices",
@@ -33,6 +38,14 @@ function TabIcon({ tabKey }: { tabKey: TabKey }) {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 19V10M10 19V5M16 19v-7M4 19h16" />
+      </svg>
+    );
+  }
+  if (tabKey === "stripe") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <rect x="2.5" y="5" width="19" height="14" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 9.5h19M6.5 14.5h5" />
       </svg>
     );
   }

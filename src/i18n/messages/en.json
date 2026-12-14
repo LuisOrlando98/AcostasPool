@@ -3091,8 +3091,42 @@
       "subtitle": "Revenue, memberships, and payment activity across the business.",
       "tabs": {
         "dashboard": "Dashboard",
+        "stripe": "Stripe",
         "invoices": "Invoices",
         "servicePayment": "Service & Payment Info"
+      },
+      "stripe": {
+        "title": "Stripe transactions",
+        "subtitle": "Live read from Stripe: every charge with its real status, even if a webhook was missed.",
+        "tableTitle": "Latest transactions",
+        "tableSubtitle": "Newest to oldest, straight from the Stripe API.",
+        "table": {
+          "date": "Date",
+          "customer": "Customer",
+          "amount": "Amount",
+          "status": "Status in Stripe",
+          "method": "Method",
+          "recorded": "Local record",
+          "receipt": "Receipt",
+          "receiptLink": "View receipt"
+        },
+        "statuses": {
+          "succeeded": "Paid",
+          "processing": "Processing",
+          "requires_payment_method": "Payment failed",
+          "requires_action": "Requires customer action",
+          "requires_confirmation": "Pending confirmation",
+          "requires_capture": "Pending capture",
+          "canceled": "Canceled",
+          "refunded": "Refunded"
+        },
+        "recordedYes": "Recorded",
+        "recordedNo": "No local record",
+        "unknownCustomer": "Unlinked customer",
+        "empty": "No transactions in Stripe yet.",
+        "loadMore": "Load more",
+        "notConfigured": "Stripe is not configured in this environment (missing STRIPE_SECRET_KEY).",
+        "fetchFailed": "Could not load transactions from Stripe. Try again in a few seconds."
       },
       "filters": {
         "showing": "Showing",
