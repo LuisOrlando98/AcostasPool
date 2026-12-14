@@ -6,8 +6,24 @@ import { useFormStatus } from "react-dom";
 import { useI18n } from "@/i18n/client";
 import { lockBodyScroll } from "@/lib/ui/body-scroll-lock";
 
+export type DeletionImpact = {
+  customerId: string;
+  name: string;
+  email: string;
+  hasPortalUser: boolean;
+  properties: number;
+  jobs: number;
+  photos: number;
+  servicePlans: number;
+  invoices: number;
+  documents: number;
+  notifications: number;
+  emailLogs: number;
+};
+
 type Props = {
   customerId: string;
+  impact?: DeletionImpact | null;
   deleteCustomerAction: (formData: FormData) => Promise<void>;
   className: string;
 };
@@ -34,6 +50,7 @@ function SubmitDeleteButton({
 
 export default function DeleteCustomerButton({
   customerId,
+  impact,
   deleteCustomerAction,
   className,
 }: Props) {
@@ -47,8 +64,64 @@ export default function DeleteCustomerButton({
     locale === "es" ? "Eliminar este cliente?" : "Delete this customer?";
   const modalDescription =
     locale === "es"
-      ? "Escribe la palabra eliminar para confirmar que eliminaras este cliente, su portal de usuario, propiedades, trabajos, facturas, planes, documentos y cualquier registro historico relacionado."
-      : "Type the word delete to confirm that you will delete this customer, their portal user, properties, jobs, invoices, plans, documents, and any related historical records.";
+      ? impact
+        ? `Estas a punto de eliminar permanentemente a ${impact.name}. Junto con el cliente se borrara todo lo siguiente:`
+        : "Estas a punto de eliminar permanentemente este cliente, su portal de usuario, propiedades, trabajos, facturas, planes, documentos y cualquier registro historico relacionado."
+      : impact
+        ? `You are about to permanently delete ${impact.name}. Along with the customer, all of the following will be erased:`
+        : "You are about to permanently delete this customer, their portal user, properties, jobs, invoices, plans, documents, and any related historical records.";
+  const impactItems = impact
+    ? ([
+        impact.hasPortalUser
+          ? locale === "es"
+            ? "Su cuenta de acceso al portal de clientes"
+            : "Their customer portal account"
+          : null,
+        [
+          impact.properties,
+          locale === "es" ? "propiedades / piscinas" : "properties / pools",
+        ],
+        [
+          impact.jobs,
+          locale === "es"
+            ? "trabajos (historial de servicios)"
+            : "jobs (service history)",
+        ],
+        [
+          impact.photos,
+          locale === "es" ? "fotos de trabajos" : "job photos",
+        ],
+        [
+          impact.servicePlans,
+          locale === "es" ? "planes de servicio recurrentes" : "recurring service plans",
+        ],
+        [
+          impact.invoices,
+          locale === "es" ? "facturas y sus PDF" : "invoices and their PDFs",
+        ],
+        [
+          impact.documents,
+          locale === "es"
+            ? "documentos y archivos del repositorio"
+            : "documents and repository files",
+        ],
+        [
+          impact.notifications,
+          locale === "es" ? "notificaciones" : "notifications",
+        ],
+        [
+          impact.emailLogs,
+          locale === "es" ? "correos del historial" : "email history records",
+        ],
+      ] as (string | [number, string] | null)[])
+        .filter((item): item is string | [number, string] => {
+          if (item === null) return false;
+          return typeof item === "string" || item[0] > 0;
+        })
+        .map((item) =>
+          typeof item === "string" ? item : `${item[0]} ${item[1]}`
+        )
+    : [];
   const inputLabel =
     locale === "es"
       ? 'Escribe "eliminar" para continuar'
@@ -136,6 +209,24 @@ export default function DeleteCustomerButton({
                     </svg>
                   </button>
                 </div>
+
+                {impactItems.length > 0 ? (
+                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <ul className="space-y-1.5 text-sm text-slate-700">
+                      {impactItems.map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-xs text-slate-500">
+                      {locale === "es"
+                        ? "Los archivos asociados (fotos, PDFs de facturas y documentos) tambien se eliminaran del almacenamiento."
+                        : "Associated files (photos, invoice PDFs, and documents) will also be removed from storage."}
+                    </p>
+                  </div>
+                ) : null}
 
                 <form action={deleteCustomerAction} className="mt-5 space-y-4">
                   <input type="hidden" name="customerId" value={customerId} />

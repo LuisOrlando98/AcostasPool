@@ -36,7 +36,10 @@ import { sendCustomerInvite } from "@/lib/customers/invite";
 import { formatUsPhone, normalizeUsPhone } from "@/lib/phones";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
 import { normalizeEmail } from "@/lib/auth/email";
-import { logAuditEvent } from "@/lib/audit/log";
+import {
+  deleteCustomerCompletely,
+  getCustomerDeletionImpact,
+} from "@/lib/customers/delete";
 import { normalizePropertyAddress } from "@/lib/routing/address";
 import {
   parseServicePaymentInfoInput,
@@ -409,103 +412,21 @@ async function deleteCustomer(formData: FormData) {
     return;
   }
 
-  const customer = await prisma.customer.findUnique({
-    where: { id: customerId },
-    select: {
-      id: true,
-      userId: true,
-      email: true,
-      nombre: true,
-      apellidos: true,
-    },
+  const result = await deleteCustomerCompletely({
+    customerId,
+    actorUserId: session.sub,
   });
 
-  if (!customer) {
+  if (!result.ok) {
     redirect("/admin/customers");
   }
-
-  const jobIds = await prisma.job.findMany({
-    where: { customerId },
-    select: { id: true },
-  });
-  const scopedJobIds = jobIds.map((job) => job.id);
-
-  await prisma.$transaction(async (tx) => {
-    if (scopedJobIds.length > 0) {
-      await tx.jobPhoto.deleteMany({
-        where: { jobId: { in: scopedJobIds } },
-      });
-      await tx.techDigestItem.deleteMany({
-        where: { jobId: { in: scopedJobIds } },
-      });
-      await tx.emailLog.deleteMany({
-        where: { jobId: { in: scopedJobIds } },
-      });
-    }
-
-    await tx.invoice.deleteMany({
-      where: { customerId },
-    });
-    await tx.notification.deleteMany({
-      where: { customerId },
-    });
-    await tx.customerDocument.deleteMany({
-      where: { customerId },
-    });
-    await tx.emailLog.deleteMany({
-      where: { customerId },
-    });
-    await tx.job.deleteMany({
-      where: { customerId },
-    });
-    await tx.servicePlan.deleteMany({
-      where: { customerId },
-    });
-    await tx.property.deleteMany({
-      where: { customerId },
-    });
-    await tx.customer.delete({
-      where: { id: customerId },
-    });
-
-    if (customer.userId) {
-      await tx.notification.updateMany({
-        where: { actorUserId: customer.userId },
-        data: { actorUserId: null },
-      });
-      await tx.passwordResetToken.deleteMany({
-        where: { userId: customer.userId },
-      });
-      await tx.notificationPreference.deleteMany({
-        where: { userId: customer.userId },
-      });
-      await tx.auditLog.deleteMany({
-        where: { userId: customer.userId },
-      });
-      await tx.user.delete({
-        where: { id: customer.userId },
-      });
-    }
-  });
-
-  await logAuditEvent({
-    userId: session.sub,
-    action: "CUSTOMER_DELETED",
-    entity: "Customer",
-    entityId: customer.id,
-    metadata: {
-      email: customer.email,
-      linkedUserId: customer.userId,
-      fullName: formatCustomerName(customer),
-      removedJobs: scopedJobIds.length,
-    },
-  });
 
   revalidatePath("/admin");
   revalidatePath("/admin/customers");
   revalidatePath("/admin/invoices");
   revalidatePath("/admin/notifications");
   revalidatePath("/admin/reports");
+  revalidatePath("/admin/routes");
   redirect(withFeedbackParam("/admin/customers", "customer-deleted"));
 }
 
@@ -1151,6 +1072,7 @@ export default async function CustomerDetailPage({
   }));
   const customerEmailLabel = customer.email || t("common.labels.notAvailable");
   const hasCustomerEmail = Boolean(customer.email?.trim());
+  const deletionImpact = await getCustomerDeletionImpact(customer.id);
 
   return (
     <AppShell
@@ -1440,6 +1362,7 @@ export default async function CustomerDetailPage({
           <div className="flex justify-end">
             <DeleteCustomerButton
               customerId={customer.id}
+              impact={deletionImpact}
               deleteCustomerAction={deleteCustomer}
               className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
             />
