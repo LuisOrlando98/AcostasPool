@@ -61,9 +61,12 @@ export async function POST(request: Request) {
   }
 
   const mailConfig = getMailConfig();
-  const inboxEmail = process.env.CONTACT_INBOX_EMAIL || mailConfig?.user;
+  // Bandeja de solicitudes de empleo. CAREERS_INBOX_EMAIL permite cambiarla
+  // sin tocar código; si no está definida, van al correo de contratación.
+  const inboxEmail =
+    process.env.CAREERS_INBOX_EMAIL?.trim() || "luisdacosta1011@gmail.com";
 
-  if (!mailConfig || !inboxEmail) {
+  if (!mailConfig) {
     return NextResponse.json({ error: "SMTP not configured" }, { status: 500 });
   }
 
