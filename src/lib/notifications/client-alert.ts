@@ -209,6 +209,23 @@ export function emitNotificationSignal({
   showSystemNotification(title, body);
 }
 
+/**
+ * Ventana de gracia tras "entrar" a la app (montaje de la campana o regreso
+ * desde segundo plano). Las subidas del contador detectadas dentro de esta
+ * ventana corresponden a notificaciones que llegaron mientras la app no
+ * estaba a la vista: se muestran en el badge y el panel, pero sin sonido ni
+ * banner — como un teléfono, que suena cuando la notificación llega, no cada
+ * vez que abres la app a mirarla.
+ */
+export const APP_ENTER_GRACE_MS = 5000;
+
+export function isWithinEnterGrace(
+  visibleSince: number,
+  now: number = Date.now()
+): boolean {
+  return now - visibleSince < APP_ENTER_GRACE_MS;
+}
+
 /** Origen del valor de "sin leer" que la campana acaba de aplicar. */
 export type UnreadValueSource = "cache" | "network";
 

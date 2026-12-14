@@ -22,6 +22,7 @@ import {
 } from "@/lib/notifications/view";
 import {
   emitNotificationSignal,
+  isWithinEnterGrace,
   shouldAnnounceNewUnread,
   type UnreadValueSource,
 } from "@/lib/notifications/client-alert";
@@ -184,6 +185,13 @@ export default function NotificationsBell() {
    */
   const localMutationRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
+  /**
+   * Desde cuándo la pestaña está a la vista (montaje o último regreso de
+   * segundo plano). Dentro de la ventana de gracia la campana actualiza badge
+   * y lista pero no suena: lo que llegó mientras la app no se veía ya no es
+   * "nuevo", solo está pendiente de limpiar.
+   */
+  const visibleSinceRef = useRef<number>(Date.now());
   const userIdRef = useRef<string | null>(getCachedSessionUserId());
   const userIdRequestRef = useRef<Promise<string | null> | null>(null);
   const alertAutoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -407,7 +415,15 @@ export default function NotificationsBell() {
       setLoadFailed(false);
       writeRecentCache({ unread, notifications: resolved });
 
-      if (newUnread > 0 && !silent) {
+      // Regla "como el teléfono": si la pestaña acaba de volver a estar a la
+      // vista, lo que subió el contador llegó mientras no se veía la app, así
+      // que no vuelve a sonar; solo queda visible en el badge y el panel. Con
+      // la pestaña oculta sí se anuncia (notificación del sistema).
+      const justEntered =
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        isWithinEnterGrace(visibleSinceRef.current);
+      if (newUnread > 0 && !silent && !justEntered) {
         setNewUnreadAlert({
           id: `${Date.now()}-${sequence}`,
           item: sorted.find((item) => !item.readAt) ?? null,
@@ -566,20 +582,31 @@ export default function NotificationsBell() {
     const intervalId = window.setInterval(() => {
       void load();
     }, NOTIFICATIONS_POLL_INTERVAL_MS);
-    const onVisibilityChange = () => {
-      if (!document.hidden) {
-        void load();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       if (stream) {
         stream.close();
       }
       window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [load, resolveUserId, usePusher]);
+
+  // Regreso desde segundo plano (en ambos modos, Pusher o sondeo): se reinicia
+  // la ventana de gracia y se refresca sin sonido. Lo que llegó mientras la
+  // app no se veía aparece en el badge y el panel, pero no vuelve a sonar.
+  useEffect(() => {
+    if (!canUseDom) {
+      return;
+    }
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        visibleSinceRef.current = Date.now();
+        void load({ silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [canUseDom, load]);
 
   const grouped = useMemo(() => {
     const groups = {
