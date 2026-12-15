@@ -17,7 +17,10 @@ export type AssistantApplyController = {
   readonly applying: boolean;
   readonly result: BulkRescheduleResult | null;
   readonly error: string | null;
-  readonly apply: (updates: readonly AssistantUpdate[]) => Promise<BulkRescheduleResult | null>;
+  readonly apply: (
+    updates: readonly AssistantUpdate[],
+    options?: { readonly propagate?: boolean }
+  ) => Promise<BulkRescheduleResult | null>;
   readonly retryFailed: () => Promise<BulkRescheduleResult | null>;
   readonly clear: () => void;
 };
@@ -31,15 +34,22 @@ export function useAssistantApply(
   const [error, setError] = useState<string | null>(null);
   /** Últimas actualizaciones enviadas, para reintentar solo las fallidas. */
   const lastUpdatesRef = useRef<readonly AssistantUpdate[]>([]);
+  /** Si el último envío pedía propagar a los planes (los reintentos lo repiten). */
+  const lastPropagateRef = useRef(false);
 
   const send = useCallback(
-    async (updates: readonly AssistantUpdate[]) => {
+    async (
+      updates: readonly AssistantUpdate[],
+      options: { readonly propagate?: boolean } = {}
+    ) => {
       setApplying(true);
       setError(null);
       const fallback = t("admin.routes.assistant.messages.applyFailed");
       try {
-        const response = await requestBulkReschedule(updates, fallback);
+        const propagate = options.propagate ?? lastPropagateRef.current;
+        const response = await requestBulkReschedule(updates, fallback, { propagate });
         lastUpdatesRef.current = updates;
+        lastPropagateRef.current = propagate;
         setResult(response);
         onAnnounce(
           t("admin.routes.assistant.announce.applied", {
@@ -73,6 +83,7 @@ export function useAssistantApply(
     setResult(null);
     setError(null);
     lastUpdatesRef.current = [];
+    lastPropagateRef.current = false;
   }, []);
 
   return { applying, result, error, apply: send, retryFailed, clear };

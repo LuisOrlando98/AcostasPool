@@ -58,6 +58,9 @@ export default function RouteAssistant({
   const [focusToken, setFocusToken] = useState(0);
   const [changesOpen, setChangesOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Por defecto la organización aplicada se guarda también en el plan
+  // recurrente (técnico y orden para las próximas semanas).
+  const [propagate, setPropagate] = useState(true);
   const [automationOpen, setAutomationOpen] = useState(false);
   const [moveJobId, setMoveJobId] = useState<string | null>(null);
   const [settings, setSettings] = useState<RouteAssistantSettings>({
@@ -152,11 +155,11 @@ export default function RouteAssistant({
   );
 
   const handleApply = useCallback(async () => {
-    const result = await apply.apply(updates);
+    const result = await apply.apply(updates, { propagate });
     if (result) {
       setConfirmOpen(false);
     }
-  }, [apply, updates]);
+  }, [apply, propagate, updates]);
 
   return (
     <div className="space-y-4">
@@ -285,6 +288,8 @@ export default function RouteAssistant({
         )}
         applying={apply.applying}
         error={apply.error}
+        propagate={propagate}
+        onPropagateChange={setPropagate}
         onConfirm={() => void handleApply()}
         onCancel={() => setConfirmOpen(false)}
       />

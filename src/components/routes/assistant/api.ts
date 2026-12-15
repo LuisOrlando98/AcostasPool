@@ -173,12 +173,13 @@ export function requestRecalculation(
  */
 export async function requestBulkReschedule(
   updates: readonly { readonly jobId: string; readonly technicianId: string; readonly sortOrder: number }[],
-  fallbackError: string
+  fallbackError: string,
+  options: { readonly propagate?: boolean } = {}
 ): Promise<BulkRescheduleResult> {
   const response = await fetch(BULK_RESCHEDULE_ENDPOINT, {
     method: "POST",
     headers: JSON_HEADERS,
-    body: JSON.stringify({ updates }),
+    body: JSON.stringify({ updates, propagate: options.propagate ?? false }),
   });
   const payload: unknown = await response.json().catch(() => null);
   if (isBulkRescheduleResult(payload)) {

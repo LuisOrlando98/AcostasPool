@@ -883,7 +883,9 @@
             "other": "{{count}} trabajos ya están en camino o en progreso: conservan su estado."
           },
           "warningNotifications": "Se enviarán las notificaciones habituales a los técnicos y clientes afectados.",
-          "dayDescription": "Se actualizan el técnico y el orden de los trabajos del día. La fecha del servicio no cambia."
+          "dayDescription": "Se actualizan el técnico y el orden de los trabajos del día. La fecha del servicio no cambia.",
+          "propagateLabel": "Guardar también en la ruta recurrente",
+          "propagateHint": "El técnico y el orden de las paradas se conservan para las próximas semanas de cada plan recurrente: las visitas nuevas nacen organizadas."
         },
         "result": {
           "title": "Resultado",

@@ -52,7 +52,10 @@ const updateSchema = z
   .strict();
 
 const bodySchema = z
-  .object({ updates: z.array(updateSchema).max(MAX_UPDATES_PER_REQUEST) })
+  .object({
+    updates: z.array(updateSchema).max(MAX_UPDATES_PER_REQUEST),
+    propagate: z.boolean().optional().default(false),
+  })
   .strict();
 
 type RescheduleUpdate = z.infer<typeof updateSchema>;
@@ -177,6 +180,69 @@ async function applyBatch(
   return state;
 }
 
+type PropagationSummary = { plans: number; futureJobs: number };
+
+/**
+ * Lleva el técnico y la posición recién aplicados a un trabajo de plan
+ * recurrente a su ServicePlan y a las visitas futuras ya generadas de ese
+ * plan. Así la organización aplicada en un día vale para todas las semanas:
+ * las visitas nuevas heredan el técnico del plan al materializarse y las ya
+ * creadas se igualan aquí. Solo toca visitas aún no empezadas
+ * (SCHEDULED/PENDING) posteriores al día aplicado; no envía notificaciones
+ * por semana futura (el técnico recibe su resumen diario cuando toque).
+ */
+async function propagateToRecurringPlans(
+  appliedIds: readonly string[]
+): Promise<PropagationSummary> {
+  const summary: PropagationSummary = { plans: 0, futureJobs: 0 };
+  if (appliedIds.length === 0) {
+    return summary;
+  }
+  const jobs = await prisma.job.findMany({
+    where: { id: { in: [...appliedIds] }, planId: { not: null } },
+    select: {
+      id: true,
+      planId: true,
+      technicianId: true,
+      sortOrder: true,
+      scheduledDate: true,
+    },
+  });
+  for (const job of jobs) {
+    if (!job.planId) {
+      continue;
+    }
+    if (job.technicianId) {
+      const plan = await prisma.servicePlan.updateMany({
+        where: { id: job.planId },
+        data: { technicianId: job.technicianId },
+      });
+      summary.plans += plan.count;
+    }
+    const futureData: { technicianId?: string; sortOrder?: number } = {};
+    if (job.technicianId) {
+      futureData.technicianId = job.technicianId;
+    }
+    if (job.sortOrder !== null) {
+      futureData.sortOrder = job.sortOrder;
+    }
+    if (Object.keys(futureData).length === 0) {
+      continue;
+    }
+    const future = await prisma.job.updateMany({
+      where: {
+        planId: job.planId,
+        id: { not: job.id },
+        scheduledDate: { gt: endOfBusinessDay(job.scheduledDate) ?? job.scheduledDate },
+        status: { in: ["SCHEDULED", "PENDING"] },
+      },
+      data: futureData,
+    });
+    summary.futureJobs += future.count;
+  }
+  return summary;
+}
+
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
@@ -206,12 +272,27 @@ export async function POST(request: Request) {
 
   const result = await applyBatch(updates, snapshots, endOfToday, session.sub);
   const ok = result.failed.length === 0;
+
+  let propagated: PropagationSummary | undefined;
+  if (parsed.data.propagate) {
+    try {
+      propagated = await propagateToRecurringPlans(result.applied);
+    } catch (error) {
+      // La aplicación del día ya está hecha: un fallo aquí no la invalida.
+      console.error("bulk-reschedule: propagation to recurring plans failed", {
+        actorUserId: session.sub,
+        error,
+      });
+    }
+  }
+
   return NextResponse.json(
     {
       ok,
       applied: result.applied,
       skipped: result.skipped,
       failed: result.failed,
+      ...(propagated ? { propagated } : {}),
     },
     { status: ok ? 200 : 500 }
   );

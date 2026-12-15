@@ -38,6 +38,11 @@ export type BulkRescheduleResult = {
   readonly applied: readonly string[];
   readonly skipped: readonly string[];
   readonly failed: readonly BulkRescheduleFailure[];
+  /** Presente solo cuando se pidió propagar a los planes recurrentes. */
+  readonly propagated?: {
+    readonly plans: number;
+    readonly futureJobs: number;
+  };
 };
 
 export type RouteAssistantSettings = {

@@ -11,11 +11,20 @@ vi.hoisted(() => {
   vi.stubEnv("NEXT_PUBLIC_BUSINESS_TIMEZONE", "America/New_York");
 });
 
-const dbMock = vi.hoisted(() => ({ jobFindMany: vi.fn() }));
+const dbMock = vi.hoisted(() => ({
+  jobFindMany: vi.fn(),
+  jobUpdateMany: vi.fn(),
+  servicePlanUpdateMany: vi.fn(),
+}));
 const sessionMock = vi.hoisted(() => ({ getSession: vi.fn() }));
 const lifecycleMock = vi.hoisted(() => ({ applyJobLifecycleUpdate: vi.fn() }));
 
-vi.mock("@/lib/db", () => ({ prisma: { job: { findMany: dbMock.jobFindMany } } }));
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    job: { findMany: dbMock.jobFindMany, updateMany: dbMock.jobUpdateMany },
+    servicePlan: { updateMany: dbMock.servicePlanUpdateMany },
+  },
+}));
 vi.mock("@/lib/auth/session", () => sessionMock);
 vi.mock("@/lib/jobs/lifecycle", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/jobs/lifecycle")>();
@@ -56,6 +65,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionMock.getSession.mockResolvedValue(ADMIN_SESSION);
   dbMock.jobFindMany.mockResolvedValue([]);
+  dbMock.jobUpdateMany.mockResolvedValue({ count: 0 });
+  dbMock.servicePlanUpdateMany.mockResolvedValue({ count: 1 });
   lifecycleMock.applyJobLifecycleUpdate.mockImplementation(
     async ({ jobId }: { jobId: string }) => ({
       ...snapshot({ id: jobId, status: "SCHEDULED" }),
@@ -207,6 +218,112 @@ describe("POST bulk-reschedule: resultado del lote", () => {
       applied: ["j2"],
       failed: [{ id: "j1", error: "boom" }],
     });
+    consoleError.mockRestore();
+  });
+});
+
+describe("POST bulk-reschedule: propagación a planes recurrentes", () => {
+  it("sin propagate no toca planes ni visitas futuras", async () => {
+    dbMock.jobFindMany.mockResolvedValue([snapshot({ id: "j1", status: "PENDING" })]);
+
+    const response = await POST(
+      postRequest(BULK_PATH, { updates: [{ jobId: "j1", sortOrder: 600 }] })
+    );
+
+    expect(response.status).toBe(200);
+    expect(dbMock.servicePlanUpdateMany).not.toHaveBeenCalled();
+    expect(dbMock.jobUpdateMany).not.toHaveBeenCalled();
+    expect(await response.json()).not.toHaveProperty("propagated");
+  });
+
+  it("con propagate guarda el técnico en el plan y actualiza las visitas futuras", async () => {
+    dbMock.jobFindMany
+      // 1ª llamada: snapshots del lote; 2ª: trabajos aplicados con plan.
+      .mockResolvedValueOnce([snapshot({ id: "j1", status: "PENDING" })])
+      .mockResolvedValueOnce([
+        {
+          id: "j1",
+          planId: "plan-1",
+          technicianId: "tech-b",
+          sortOrder: 700,
+          scheduledDate: NOW,
+        },
+      ]);
+    dbMock.jobUpdateMany.mockResolvedValue({ count: 3 });
+
+    const response = await POST(
+      postRequest(BULK_PATH, {
+        updates: [{ jobId: "j1", technicianId: "tech-b", sortOrder: 700 }],
+        propagate: true,
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(dbMock.servicePlanUpdateMany).toHaveBeenCalledWith({
+      where: { id: "plan-1" },
+      data: { technicianId: "tech-b" },
+    });
+    expect(dbMock.jobUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          planId: "plan-1",
+          id: { not: "j1" },
+          status: { in: ["SCHEDULED", "PENDING"] },
+        }),
+        data: { technicianId: "tech-b", sortOrder: 700 },
+      })
+    );
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      propagated: { plans: 1, futureJobs: 3 },
+    });
+  });
+
+  it("un trabajo sin plan recurrente no propaga nada", async () => {
+    dbMock.jobFindMany
+      .mockResolvedValueOnce([snapshot({ id: "j1", status: "PENDING" })])
+      // El filtro planId != null ya excluye al trabajo suelto.
+      .mockResolvedValueOnce([]);
+
+    const response = await POST(
+      postRequest(BULK_PATH, {
+        updates: [{ jobId: "j1", sortOrder: 600 }],
+        propagate: true,
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(dbMock.servicePlanUpdateMany).not.toHaveBeenCalled();
+    expect(dbMock.jobUpdateMany).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ propagated: { plans: 0, futureJobs: 0 } });
+  });
+
+  it("si la propagación falla, la aplicación del día sigue siendo válida", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    dbMock.jobFindMany
+      .mockResolvedValueOnce([snapshot({ id: "j1", status: "PENDING" })])
+      .mockResolvedValueOnce([
+        {
+          id: "j1",
+          planId: "plan-1",
+          technicianId: "tech-b",
+          sortOrder: 700,
+          scheduledDate: NOW,
+        },
+      ]);
+    dbMock.servicePlanUpdateMany.mockRejectedValue(new Error("db down"));
+
+    const response = await POST(
+      postRequest(BULK_PATH, {
+        updates: [{ jobId: "j1", technicianId: "tech-b", sortOrder: 700 }],
+        propagate: true,
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({ ok: true, applied: ["j1"] });
+    expect(payload).not.toHaveProperty("propagated");
     consoleError.mockRestore();
   });
 });

@@ -883,7 +883,9 @@
             "other": "{{count}} jobs are already on the way or in progress: they keep their status."
           },
           "warningNotifications": "The usual notifications will be sent to the technicians and customers involved.",
-          "dayDescription": "The technician and the order of the day's jobs are updated. The service date does not change."
+          "dayDescription": "The technician and the order of the day's jobs are updated. The service date does not change.",
+          "propagateLabel": "Also save to the recurring route",
+          "propagateHint": "The technician and stop order are kept for the upcoming weeks of each recurring plan, so new visits are born organized."
         },
         "result": {
           "title": "Result",

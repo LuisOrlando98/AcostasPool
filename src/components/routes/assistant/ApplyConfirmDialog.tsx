@@ -17,6 +17,8 @@ type ApplyConfirmDialogProps = {
   readonly activeStopCount: number;
   readonly applying: boolean;
   readonly error: string | null;
+  readonly propagate: boolean;
+  readonly onPropagateChange: (value: boolean) => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 };
@@ -27,6 +29,8 @@ export default function ApplyConfirmDialog({
   activeStopCount,
   applying,
   error,
+  propagate,
+  onPropagateChange,
   onConfirm,
   onCancel,
 }: ApplyConfirmDialogProps) {
@@ -54,6 +58,23 @@ export default function ApplyConfirmDialog({
         ) : null}
         <li>{t("admin.routes.assistant.apply.warningNotifications")}</li>
       </ul>
+      <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={propagate}
+          disabled={applying}
+          onChange={(event) => onPropagateChange(event.currentTarget.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300"
+        />
+        <span>
+          <span className="font-medium">
+            {t("admin.routes.assistant.apply.propagateLabel")}
+          </span>
+          <span className="block text-xs text-slate-500">
+            {t("admin.routes.assistant.apply.propagateHint")}
+          </span>
+        </span>
+      </label>
     </ConfirmDialog>
   );
 }
