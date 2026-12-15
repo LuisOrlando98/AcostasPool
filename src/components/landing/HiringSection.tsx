@@ -49,8 +49,8 @@ const HIRING_COPY: Record<
   }
 > = {
   en: {
-    kicker: "We're hiring",
-    title: "Join the AcostasPool team.",
+    kicker: "Work with us",
+    title: "Work with us, grow with us.",
     subtitle: "We are looking for professional pool technicians in South Florida.",
     pitch:
       "If you have experience in pool maintenance, water chemistry, or equipment service, we want to meet you. Leave us your info and we will take care of the rest.",
@@ -91,8 +91,8 @@ const HIRING_COPY: Record<
     },
   },
   es: {
-    kicker: "Estamos contratando",
-    title: "Únete al equipo de AcostasPool.",
+    kicker: "Trabaja con nosotros",
+    title: "Trabaja con nosotros, crece con nosotros.",
     subtitle: "Buscamos piscineros profesionales en el sur de Florida.",
     pitch:
       "Si tienes experiencia en mantenimiento de piscinas, química del agua o servicio de equipos, queremos conocerte. Déjanos tus datos y nosotros nos encargamos del resto.",
