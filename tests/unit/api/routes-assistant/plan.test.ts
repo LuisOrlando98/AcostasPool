@@ -279,6 +279,37 @@ describe("POST plan: respuesta", () => {
     expect(excluded.excludedCount).toBe(1);
   });
 
+  it("con técnicos elegidos solo entran sus rutas: no adjudica trabajos sin técnico", async () => {
+    dbMock.jobFindMany.mockResolvedValue([
+      jobRecord({ id: "assigned", technicianId: TECH_A.id }),
+      jobRecord({ id: "orphan" }),
+      jobRecord({ id: "other-tech", technicianId: TECH_B.id }),
+    ]);
+    dbMock.jobCount.mockResolvedValue(3);
+
+    const body = await readPlan(await POST(planRequest({ technicianIds: [TECH_A.id] })));
+
+    expect(body.jobsCount).toBe(1);
+    expect(body.excludedCount).toBe(2);
+  });
+
+  it("un trabajo reasignado por el admin cuenta para su técnico actual, no el del plan", async () => {
+    dbMock.jobFindMany.mockResolvedValue([
+      jobRecord({
+        id: "moved",
+        technicianId: TECH_A.id,
+        plan: { id: "plan-1", name: GLOBAL_PLAN.name, technicianId: TECH_B.id },
+      }),
+    ]);
+    dbMock.jobCount.mockResolvedValue(1);
+
+    const forCurrent = await readPlan(await POST(planRequest({ technicianIds: [TECH_A.id] })));
+    const forPlanTech = await readPlan(await POST(planRequest({ technicianIds: [TECH_B.id] })));
+
+    expect(forCurrent.jobsCount).toBe(1);
+    expect(forPlanTech.jobsCount).toBe(0);
+  });
+
   it("filtra por cliente o dirección con addressQuery", async () => {
     dbMock.jobFindMany.mockResolvedValue([
       jobRecord({ id: "match", technicianId: TECH_A.id }),

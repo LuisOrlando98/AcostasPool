@@ -5,6 +5,7 @@ import { DateTime } from "luxon";
 import { prisma } from "@/lib/db";
 import { parseDateOnly } from "@/lib/jobs/capacity";
 import { applyJobLifecycleUpdate } from "@/lib/jobs/lifecycle";
+import { isAutomaticRouteReorderAllowed } from "@/lib/jobs/route-order";
 import { getGlobalRecurringPlanByWeekday } from "@/lib/jobs/recurring-plan-templates";
 import type { AssistantUpdate } from "@/lib/routing/assistant-types";
 import {
@@ -223,6 +224,11 @@ export async function POST(request: Request) {
       { error: "Invalid request data" },
       { status: HTTP_BAD_REQUEST }
     );
+  }
+
+  // El orden de las rutas es del admin: ningún proceso automático lo cambia.
+  if (!isAutomaticRouteReorderAllowed()) {
+    return skipResponse("manual-order-protected");
   }
 
   const config = await getRouteAssistantConfig();

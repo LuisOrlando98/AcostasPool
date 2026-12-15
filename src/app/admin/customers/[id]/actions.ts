@@ -27,6 +27,11 @@ import { logAuditEvent } from "@/lib/audit/log";
 import { requireRole } from "@/lib/auth/guards";
 import { deleteCustomerWithRelations } from "@/lib/customers/delete-customer";
 import { cancelAllCustomerMembershipsForDeletion } from "@/lib/payments/cancel";
+import {
+  PropertyDeletionBlockedError,
+  PropertyDeletionIncompleteError,
+  deletePropertyWithRelations,
+} from "@/lib/customers/delete-property";
 import { formatCustomerName } from "@/lib/customers/format";
 import { sendCustomerInvite } from "@/lib/customers/invite";
 import {
@@ -43,6 +48,7 @@ import {
 } from "@/lib/jobs/recurring-plan-templates";
 import { combineDateAndTime } from "@/lib/jobs/scheduling";
 import { revalidateAttentionPaths } from "@/lib/reports/revalidate";
+import { deleteStoredAsset, deleteStoredPrefix } from "@/lib/storage/object-store";
 import { normalizePropertyAddress } from "@/lib/routing/address";
 import {
   getServiceTierChecklist,
@@ -330,11 +336,29 @@ export async function deleteCustomer(
   redirect(withFeedbackParam(CUSTOMERS_LIST_PATH, "customer-deleted"));
 }
 
+/** Borra del almacenamiento las fotos de los trabajos eliminados. Nunca lanza. */
+async function removePropertyFiles(files: { prefixes: string[]; keys: string[] }) {
+  const failed: string[] = [];
+  const attempt = async (target: string, remove: () => Promise<void>) => {
+    try {
+      await remove();
+    } catch (error) {
+      console.error("Property delete: could not remove stored file", target, error);
+      failed.push(target);
+    }
+  };
+  await Promise.all(files.keys.map((key) => attempt(key, () => deleteStoredAsset(key))));
+  for (const prefix of files.prefixes) {
+    await attempt(prefix, () => deleteStoredPrefix(prefix));
+  }
+  return failed;
+}
+
 export async function deleteProperty(
   _state: ActionState,
   formData: FormData
 ): Promise<ActionResult> {
-  await requireRole("ADMIN");
+  const session = await requireRole("ADMIN");
 
   const parsed = parseFormData(deletePropertySchema, formData);
   if (!parsed.success) {
@@ -342,21 +366,56 @@ export async function deleteProperty(
   }
   const { propertyId, customerId } = parsed.data;
 
-  if (!(await findCustomerProperty(propertyId, customerId))) {
+  // Borrado completo (trabajos, planes y fotos incluidos) en una transaccion:
+  // o se borra todo o no se borra nada. Una membresia cobrando o un trabajo en
+  // curso lo bloquean antes de tocar nada.
+  const outcome = await deletePropertyWithRelations(prisma, propertyId, customerId).catch(
+    (error: unknown) => {
+      if (
+        error instanceof PropertyDeletionBlockedError ||
+        error instanceof PropertyDeletionIncompleteError
+      ) {
+        return error;
+      }
+      throw error;
+    }
+  );
+  if (outcome instanceof PropertyDeletionBlockedError) {
+    return failure(
+      outcome.blocker === "membership"
+        ? CUSTOMER_DETAIL_ERRORS.propertyHasMembership
+        : CUSTOMER_DETAIL_ERRORS.propertyJobInProgress
+    );
+  }
+  if (outcome instanceof PropertyDeletionIncompleteError) {
+    console.error("Property delete rolled back:", propertyId, outcome.leftovers);
+    return failure(CUSTOMER_DETAIL_ERRORS.propertyDeleteIncomplete);
+  }
+  if (!outcome) {
     return failure(CUSTOMER_DETAIL_ERRORS.propertyNotFound);
   }
-  const jobsCount = await prisma.job.count({ where: { propertyId } });
-  if (jobsCount > 0) {
-    return failure(CUSTOMER_DETAIL_ERRORS.propertyHasJobs);
-  }
-  const plansCount = await prisma.servicePlan.count({ where: { propertyId } });
-  if (plansCount > 0) {
-    return failure(CUSTOMER_DETAIL_ERRORS.propertyHasPlans);
-  }
 
-  await prisma.property.delete({ where: { id: propertyId } });
+  // Solo tras el commit: si la base de datos fallara, las fotos seguirian intactas.
+  const fileErrors = await removePropertyFiles(outcome.files);
+
+  await logAuditEvent({
+    userId: session.sub,
+    action: "PROPERTY_DELETED",
+    entity: "Property",
+    entityId: outcome.propertyId,
+    metadata: {
+      customerId,
+      address: outcome.address,
+      removedJobs: outcome.removedJobs,
+      removedPlans: outcome.removedPlans,
+      removedPhotos: outcome.removedPhotos,
+      fileErrors,
+    },
+  });
 
   revalidatePath(INVOICES_PATH);
+  revalidatePath(ASSIGNMENTS_PATH);
+  revalidatePath(ROUTES_PATH);
   revalidateAttentionPaths(customerId);
   redirect(customerDetailFeedbackPath(customerId, "property-deleted"));
 }

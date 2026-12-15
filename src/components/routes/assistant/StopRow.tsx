@@ -54,7 +54,6 @@ const HANDLE_CLASS =
 const HANDLE_STYLE = { touchAction: "none" } as const;
 const INDICATOR_CLASS =
   "pointer-events-none absolute inset-x-2 h-1 rounded-full bg-sky-500";
-const PENDING_TIME = "--:--";
 
 /** Alt + estas teclas mueve la parada una posición sin usar el puntero. */
 const KEYBOARD_MOVES = new Map<string, -1 | 1>([
@@ -66,7 +65,6 @@ export default function StopRow({
   stop,
   position,
   total,
-  pending,
   disabled,
   dragging,
   indicator,
@@ -141,11 +139,6 @@ export default function StopRow({
           </p>
           <p className="mt-0.5 break-words text-xs text-slate-500">{stop.address}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className={CHIP_CLASS} data-tone="neutral">
-              {t("admin.routes.assistant.stop.arrival", {
-                value: pending ? PENDING_TIME : stop.estimatedArrivalTime,
-              })}
-            </span>
             <span className={CHIP_CLASS} data-tone={driveSourceTone(stop.driveSource)}>
               {formatDrive(
                 stop.estimatedDriveMinutesFromPrevious,

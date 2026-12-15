@@ -82,6 +82,7 @@ export function getNotificationTitle(eventType: string, t: TranslateFn) {
     INVOICE_SENT: t("notifications.invoiceSent"),
     PAYMENT_RECEIVED: t("notifications.paymentReceived"),
     MEMBERSHIP_PAYMENT_FAILED: t("notifications.membershipPaymentFailed"),
+    MEMBERSHIP_SETUP_OVERDUE: t("notifications.membershipSetupOverdue"),
   };
   return titleMap[eventType] ?? eventType.replaceAll("_", " ");
 }
@@ -168,7 +169,10 @@ export function getNotificationDetail(
     return parts.join(" - ");
   }
 
-  if (item.eventType === "MEMBERSHIP_PAYMENT_FAILED") {
+  if (
+    item.eventType === "MEMBERSHIP_PAYMENT_FAILED" ||
+    item.eventType === "MEMBERSHIP_SETUP_OVERDUE"
+  ) {
     const amountCents = asNumber(payload.amountCents);
     const amountLabel =
       amountCents !== null
@@ -224,7 +228,8 @@ export function getNotificationSource(
   if (
     item.eventType === "INVOICE_SENT" ||
     item.eventType === "PAYMENT_RECEIVED" ||
-    item.eventType === "MEMBERSHIP_PAYMENT_FAILED"
+    item.eventType === "MEMBERSHIP_PAYMENT_FAILED" ||
+    item.eventType === "MEMBERSHIP_SETUP_OVERDUE"
   ) {
     return t("notifications.source.billing");
   }

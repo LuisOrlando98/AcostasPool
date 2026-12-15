@@ -75,16 +75,6 @@ export default function NewJobModal({
               required
             />
           </div>
-          <div>
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {t("admin.routes.labels.time")}
-            </label>
-            <input
-              name="scheduledTime"
-              type="time"
-              className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"
-            />
-          </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>

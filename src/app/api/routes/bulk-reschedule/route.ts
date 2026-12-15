@@ -10,7 +10,8 @@ import {
   type UpdatedLifecycleJob,
 } from "@/lib/jobs/lifecycle";
 import { resolveRescheduledStatus } from "@/lib/jobs/reschedule-status";
-import { endOfBusinessDay, getBusinessTimeParts } from "@/lib/timezone";
+import { resolveSortOrderForEdit } from "@/lib/jobs/route-order";
+import { endOfBusinessDay } from "@/lib/timezone";
 
 /**
  * POST /api/routes/bulk-reschedule
@@ -33,7 +34,6 @@ import { endOfBusinessDay, getBusinessTimeParts } from "@/lib/timezone";
  */
 
 const MAX_UPDATES_PER_REQUEST = 200;
-const MINUTES_PER_HOUR = 60;
 const ERROR_MESSAGE_MAX_LENGTH = 200;
 
 const isParseableDate = (value: string) =>
@@ -64,27 +64,6 @@ type BatchState = {
   failed: readonly FailedUpdate[];
 };
 
-const toSortOrder = (value: Date) => {
-  const parts = getBusinessTimeParts(value);
-  if (!parts) {
-    return 0;
-  }
-  return parts.hour * MINUTES_PER_HOUR + parts.minute;
-};
-
-function resolveSortOrder(
-  update: RescheduleUpdate,
-  parsedScheduledDate: Date | null
-) {
-  if (typeof update.sortOrder === "number") {
-    return update.sortOrder;
-  }
-  if (update.sortOrder === null) {
-    return null;
-  }
-  return parsedScheduledDate ? toSortOrder(parsedScheduledDate) : undefined;
-}
-
 function resolveTechnician(
   technicianId: RescheduleUpdate["technicianId"]
 ): Prisma.JobUpdateInput["technician"] {
@@ -113,7 +92,12 @@ function buildUpdateData(
   });
   return {
     scheduledDate: nextScheduledDate,
-    sortOrder: resolveSortOrder(update, parsedScheduledDate),
+    // Sin cambio real de fecha/hora la posición guardada no se toca.
+    sortOrder: resolveSortOrderForEdit({
+      requested: update.sortOrder,
+      previousDate: existing.scheduledDate,
+      nextDate: parsedScheduledDate,
+    }),
     technician: resolveTechnician(update.technicianId),
     status,
   };

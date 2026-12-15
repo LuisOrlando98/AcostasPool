@@ -275,7 +275,6 @@ export default function RequestsTable({
                           {t("admin.requests.table.scheduledFor", {
                             date: formatInBusinessTimeZone(new Date(row.scheduledDate), locale, {
                               dateStyle: "medium",
-                              timeStyle: "short",
                             }),
                           })}
                         </p>
@@ -317,17 +316,6 @@ export default function RequestsTable({
                             type="date"
                             value={draft.date}
                             onChange={(event) => updateDraft(row.id, { date: event.target.value })}
-                            className="app-input bg-white px-3 py-2 text-xs"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                            {t("admin.requests.table.selectTime")}
-                          </span>
-                          <input
-                            type="time"
-                            value={draft.time}
-                            onChange={(event) => updateDraft(row.id, { time: event.target.value })}
                             className="app-input bg-white px-3 py-2 text-xs"
                           />
                         </label>

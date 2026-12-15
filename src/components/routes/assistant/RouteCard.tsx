@@ -100,9 +100,6 @@ export default function RouteCard({
 
       {returnTime ? (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-          <span>
-            {t("admin.routes.assistant.route.return", { value: returnTime })}
-          </span>
           {meta?.overflowsDay ? (
             <span className="app-chip px-2.5 py-1 text-[11px]" data-tone="warning">
               {t("admin.routes.assistant.route.overflowsDay")}

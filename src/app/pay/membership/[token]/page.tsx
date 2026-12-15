@@ -4,7 +4,11 @@ import { prisma } from "@/lib/db";
 import { getTranslations } from "@/i18n/server";
 import { normalizeLocale } from "@/i18n/config";
 import { formatInBusinessTimeZone } from "@/lib/timezone";
-import { LIVE_SETUP_STATUSES, MEMBERSHIP_SETUP_TOKEN_TTL_DAYS } from "@/lib/payments/membership-setup";
+import {
+  LIVE_SETUP_STATUSES,
+  MEMBERSHIP_SETUP_TOKEN_TTL_DAYS,
+  membershipSetupTimeline,
+} from "@/lib/payments/membership-setup";
 import { CARD_FEE_LABEL } from "@/lib/payments/fees";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +31,9 @@ function firstParam(value: string | string[] | undefined) {
 
 /**
  * Página pública del enlace de alta (sin login): resumen del cobro mensual,
- * fecha del primer cobro, aviso de contrato pendiente (no bloquea) y botón al
- * checkout seguro de Stripe. También muestra el resultado al volver.
+ * plazo de pago, aviso de que el primer mes se cobra al guardar la tarjeta,
+ * fecha del siguiente cobro automático, aviso de contrato pendiente (no
+ * bloquea) y botón al checkout seguro de Stripe. También muestra el resultado al volver.
  */
 export default async function MembershipPayPage({ params, searchParams }: PageProps) {
   const { token } = await params;
@@ -70,10 +75,13 @@ export default async function MembershipPayPage({ params, searchParams }: PagePr
       })
     : null;
 
-  const firstChargeLabel = setup
-    ? formatInBusinessTimeZone(setup.firstChargeOn, locale, { dateStyle: "long" })
+  const timeline = setup ? membershipSetupTimeline(setup, now) : null;
+  const nextChargeLabel = timeline
+    ? formatInBusinessTimeZone(timeline.nextChargeOn, locale, { dateStyle: "long" })
     : "";
-  const chargesNow = setup ? setup.firstChargeOn.getTime() <= now.getTime() : false;
+  const deadlineLabel = timeline?.paymentDeadline
+    ? formatInBusinessTimeZone(timeline.paymentDeadline, locale, { dateStyle: "long" })
+    : null;
   const pendingContract =
     setup?.customer.serviceContracts.find((contract) =>
       PENDING_CONTRACT_STATUSES.includes(contract.status)
@@ -98,12 +106,9 @@ export default async function MembershipPayPage({ params, searchParams }: PagePr
         </p>
         <h1 className="mt-2 text-xl font-semibold text-slate-900">{t("pay.membership.success.title")}</h1>
         <p className="mt-2 text-sm text-slate-600">
-          {chargesNow
-            ? t("pay.membership.success.bodyNow", { amount: currency.format(setup.totalAmountCents / 100) })
-            : t("pay.membership.success.body", {
-                amount: currency.format(setup.totalAmountCents / 100),
-                date: firstChargeLabel,
-              })}
+          {t("pay.membership.success.bodyActive", {
+            amount: currency.format(setup.totalAmountCents / 100),
+          })}
         </p>
         {pendingContract ? (
           <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -161,12 +166,32 @@ export default async function MembershipPayPage({ params, searchParams }: PagePr
               {currency.format(setup.totalAmountCents / 100)}/{t("pay.membership.perMonth")}
             </span>
           </div>
-          <p className="mt-3 text-xs text-slate-500">
-            {chargesNow
-              ? t("pay.membership.firstChargeNow")
-              : t("pay.membership.firstCharge", { date: firstChargeLabel })}
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            {t("pay.membership.dueToday", {
+              amount: currency.format(setup.totalAmountCents / 100),
+            })}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {t("pay.membership.nextCharge", {
+              amount: currency.format(setup.totalAmountCents / 100),
+              date: nextChargeLabel,
+            })}
           </p>
         </div>
+
+        {deadlineLabel ? (
+          <div
+            className={`mt-4 rounded-2xl border px-4 py-3 text-sm ${
+              timeline?.overdue
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : "border-slate-200 bg-white text-slate-700"
+            }`}
+          >
+            {t(timeline?.overdue ? "pay.membership.overdue" : "pay.membership.deadline", {
+              date: deadlineLabel,
+            })}
+          </div>
+        ) : null}
 
         {pendingContract ? (
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

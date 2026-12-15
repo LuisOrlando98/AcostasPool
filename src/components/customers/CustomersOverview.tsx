@@ -276,6 +276,20 @@ export default function CustomersOverview({
           </button>
         </div>
 
+        {/* Enter en cualquier campo aplica los filtros y cierra, igual que el boton. */}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyFilters();
+          }}
+          onKeyDown={(event) => {
+            // Los <select> no envian el formulario con Enter por si solos.
+            if (event.key === "Enter" && event.target instanceof HTMLSelectElement) {
+              event.preventDefault();
+              applyFilters();
+            }
+          }}
+        >
         <div className="mt-4 space-y-4">
           <section className="app-modal-section">
             <p className="app-modal-section-title">
@@ -390,13 +404,13 @@ export default function CustomersOverview({
             {t("common.actions.cancel")}
           </button>
           <button
-            type="button"
-            onClick={applyFilters}
+            type="submit"
             className="app-button-primary px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em]"
           >
             {t("admin.customers.overview.filters.apply")}
           </button>
         </div>
+        </form>
       </div>
     </AppModal>
   );

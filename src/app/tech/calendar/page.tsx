@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sortRouteDay } from "@/lib/jobs/route-order";
 import AppShell from "@/components/layout/AppShell";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth/guards";
@@ -72,6 +73,8 @@ type CalendarEntry = {
   readonly href: string | null;
   readonly dateKey: string;
   readonly scheduledDate: Date;
+  /** Hora real en que se completó; los trabajos no llevan hora programada. */
+  readonly completedAt: Date | null;
   readonly customerName: string;
   readonly address: string;
   readonly serviceType: string;
@@ -104,18 +107,14 @@ function dateKeyToUtcNoon(dateKey: string): Date {
   return new Date(Date.UTC(year, month - 1, day, NOON_HOUR));
 }
 
-function compareEntries(left: CalendarEntry, right: CalendarEntry): number {
-  const byTime = left.scheduledDate.getTime() - right.scheduledDate.getTime();
-  if (byTime !== 0) {
-    return byTime;
-  }
-  return (left.sortOrder ?? Number.MAX_SAFE_INTEGER) - (right.sortOrder ?? Number.MAX_SAFE_INTEGER);
-}
-
 function groupByDay(entries: readonly CalendarEntry[]): Map<string, CalendarEntry[]> {
   const byDay = new Map<string, CalendarEntry[]>();
-  for (const entry of [...entries].sort(compareEntries)) {
+  for (const entry of entries) {
     byDay.set(entry.dateKey, [...(byDay.get(entry.dateKey) ?? []), entry]);
+  }
+  // Mismo orden que ve el admin: la posición guardada de cada parada.
+  for (const [dateKey, dayEntries] of byDay) {
+    byDay.set(dateKey, sortRouteDay(dayEntries));
   }
   return byDay;
 }
@@ -164,6 +163,7 @@ export default async function TechCalendarPage({
       select: {
         id: true,
         scheduledDate: true,
+        completedAt: true,
         status: true,
         serviceType: true,
         priority: true,
@@ -209,6 +209,7 @@ export default async function TechCalendarPage({
       href: `/tech/jobs/${job.id}`,
       dateKey: toBusinessDateKey(job.scheduledDate),
       scheduledDate: job.scheduledDate,
+      completedAt: job.status === "COMPLETED" ? job.completedAt : null,
       customerName: formatJobTitle(
         formatCustomerName(job.customer),
         getPropertyIndicator(job.property, job.customer._count.properties > 1)
@@ -224,6 +225,7 @@ export default async function TechCalendarPage({
       href: null,
       dateKey: occurrence.dateKey,
       scheduledDate: occurrence.scheduledDate,
+      completedAt: null,
       customerName: formatJobTitle(
         formatCustomerName(occurrence.plan.customer),
         getPropertyIndicator(
@@ -383,9 +385,11 @@ export default async function TechCalendarPage({
                       <p className="font-medium text-slate-900">{entry.customerName}</p>
                       <p className="text-xs text-slate-500">{entry.address}</p>
                     </div>
-                    <span className="app-chip px-2 py-1 text-xs" data-tone="success">
-                      {formatTime(entry.scheduledDate)}
-                    </span>
+                    {entry.completedAt ? (
+                      <span className="app-chip px-2 py-1 text-xs" data-tone="success">
+                        {formatTime(entry.completedAt)}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                     <span className="app-chip px-2 py-1 text-xs" data-tone="info">

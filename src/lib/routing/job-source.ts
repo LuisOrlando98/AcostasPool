@@ -89,9 +89,14 @@ export type RouteAssistantJobSource = {
   jobs: RouteAssistantJob[];
 };
 
-/** Técnico efectivo de un trabajo: el del plan recurrente o el asignado. */
+/**
+ * Técnico efectivo de un trabajo: el que tiene asignado el propio trabajo. Si
+ * el admin lo reasignó en el calendario, esa asignación manda sobre el técnico
+ * del plan recurrente; el del plan solo se usa cuando el trabajo no tiene
+ * ninguno.
+ */
 export function getEffectiveTechnicianId(record: RouteAssistantJobRecord) {
-  return record.plan?.technicianId ?? record.technicianId ?? null;
+  return record.technicianId ?? record.plan?.technicianId ?? null;
 }
 
 export function getRouteAssistantTechnicianIds(

@@ -6,7 +6,6 @@ import AppModal from "@/components/ui/AppModal";
 import StatCard from "@/components/ui/StatCard";
 import { useI18n } from "@/i18n/client";
 import { getJobStatusLabel } from "@/lib/constants";
-import { BUSINESS_TIMEZONE } from "@/lib/timezone";
 
 type DashboardJob = {
   id: string;
@@ -63,18 +62,6 @@ function invoiceStatusLabel(
   if (status === "SENT") return t("admin.invoices.status.sent");
   if (status === "PAID") return t("admin.invoices.status.paid");
   return t("admin.invoices.status.overdue");
-}
-
-function formatLocalTime(dateIso: string) {
-  const date = new Date(dateIso);
-  if (Number.isNaN(date.getTime())) {
-    return "--:--";
-  }
-  return date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: BUSINESS_TIMEZONE,
-  });
 }
 
 function getInvoiceHref(invoice: DashboardInvoice) {
@@ -294,9 +281,6 @@ export default function AdminDashboardClient({
                   <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="app-chip px-2.5 py-1 text-[11px]" data-tone="info">
-                          {formatLocalTime(job.scheduledDateIso)}
-                        </span>
                         <span className="font-semibold text-slate-900">{job.customerName}</span>
                       </div>
                       <p className="break-words text-sm text-slate-600">{job.address}</p>

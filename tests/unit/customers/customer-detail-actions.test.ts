@@ -41,6 +41,9 @@ const libMocks = vi.hoisted(() => ({
   sendCustomerInvite: vi.fn(),
   normalizePropertyAddress: vi.fn(async (address: string) => address.trim()),
   deleteCustomerWithRelations: vi.fn(),
+  deletePropertyWithRelations: vi.fn(),
+  deleteStoredAsset: vi.fn(async () => undefined),
+  deleteStoredPrefix: vi.fn(async () => undefined),
   materializeServicePlanJob: vi.fn(),
   queueJobScheduledNotifications: vi.fn(),
   countUpcomingPlanJobs: vi.fn(),
@@ -71,6 +74,16 @@ vi.mock("@/lib/customers/invite", () => ({
 }));
 vi.mock("@/lib/routing/address", () => ({
   normalizePropertyAddress: libMocks.normalizePropertyAddress,
+}));
+vi.mock("@/lib/customers/delete-property", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/lib/customers/delete-property")
+  >();
+  return { ...actual, deletePropertyWithRelations: libMocks.deletePropertyWithRelations };
+});
+vi.mock("@/lib/storage/object-store", () => ({
+  deleteStoredAsset: libMocks.deleteStoredAsset,
+  deleteStoredPrefix: libMocks.deleteStoredPrefix,
 }));
 vi.mock("@/lib/customers/delete-customer", async (importOriginal) => {
   const actual = await importOriginal<
@@ -131,6 +144,10 @@ vi.mock("@/lib/site-settings", () => ({
   getCompanySignatureUrl: libMocks.getCompanySignatureUrl,
 }));
 
+import {
+  PropertyDeletionBlockedError,
+  PropertyDeletionIncompleteError,
+} from "@/lib/customers/delete-property";
 import {
   createJob,
   createProperty,
@@ -428,48 +445,123 @@ describe("deleteCustomer", () => {
 });
 
 describe("deleteProperty", () => {
-  it("devuelve propertyHasJobs cuando la propiedad tiene trabajos", async () => {
+  const deleteForm = () =>
+    formOf({ propertyId: PROPERTY_ID, customerId: CUSTOMER_ID, confirmDelete: "yes" });
+  const outcome = {
+    propertyId: PROPERTY_ID,
+    customerId: CUSTOMER_ID,
+    address: "1 Park Place",
+    removedJobs: 3,
+    removedPlans: 1,
+    removedPhotos: 2,
+    files: { prefixes: ["uploads/jobs/job_1/"], keys: ["uploads/a.jpg"] },
+  };
+
+  it("elimina la propiedad con sus trabajos, borra las fotos y lo audita", async () => {
     // Arrange
-    dbMock.job.count.mockResolvedValue(ONE_JOB);
+    libMocks.deletePropertyWithRelations.mockResolvedValue(outcome);
 
     // Act
-    const result = await deleteProperty(
-      null,
-      formOf({ propertyId: PROPERTY_ID, customerId: CUSTOMER_ID, confirmDelete: "yes" })
-    );
+    const url = await redirectOf(deleteProperty(null, deleteForm()));
 
     // Assert
-    expect(result).toEqual({ ok: false, error: CUSTOMER_DETAIL_ERRORS.propertyHasJobs });
-    expect(dbMock.property.delete).not.toHaveBeenCalled();
+    expect(url).toBe(`${CUSTOMER_PATH}?feedback=property-deleted`);
+    expect(libMocks.deletePropertyWithRelations).toHaveBeenCalledWith(
+      dbMock,
+      PROPERTY_ID,
+      CUSTOMER_ID
+    );
+    expect(libMocks.deleteStoredAsset).toHaveBeenCalledWith("uploads/a.jpg");
+    expect(libMocks.deleteStoredPrefix).toHaveBeenCalledWith("uploads/jobs/job_1/");
+    expect(libMocks.logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "PROPERTY_DELETED",
+        entityId: PROPERTY_ID,
+        metadata: expect.objectContaining({ removedJobs: 3, removedPlans: 1, fileErrors: [] }),
+      })
+    );
   });
 
-  it("el adaptador de formulario redirige a la ficha con el error en la URL", async () => {
+  it("un fallo al borrar una foto no deshace el borrado ya confirmado", async () => {
     // Arrange
-    dbMock.job.count.mockResolvedValue(ONE_JOB);
+    libMocks.deletePropertyWithRelations.mockResolvedValue(outcome);
+    libMocks.deleteStoredAsset.mockRejectedValueOnce(new Error("s3 down"));
 
     // Act
-    const url = await redirectOf(
-      deletePropertyFormAction(
-        formOf({ propertyId: PROPERTY_ID, customerId: CUSTOMER_ID, confirmDelete: "yes" })
-      )
-    );
+    const url = await redirectOf(deleteProperty(null, deleteForm()));
 
     // Assert
-    expect(url).toBe(`${CUSTOMER_PATH}?feedback=action-error&error=propertyHasJobs`);
+    expect(url).toBe(`${CUSTOMER_PATH}?feedback=property-deleted`);
+    expect(libMocks.logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ fileErrors: ["uploads/a.jpg"] }),
+      })
+    );
   });
 
-  it("rechaza propiedades de otro cliente", async () => {
+  it("bloquea si la propiedad tiene una membresia cobrando", async () => {
     // Arrange
-    dbMock.property.findUnique.mockResolvedValue({ customerId: "other_customer" });
+    libMocks.deletePropertyWithRelations.mockRejectedValue(
+      new PropertyDeletionBlockedError("membership")
+    );
 
     // Act
-    const result = await deleteProperty(
-      null,
-      formOf({ propertyId: PROPERTY_ID, customerId: CUSTOMER_ID, confirmDelete: "yes" })
+    const result = await deleteProperty(null, deleteForm());
+
+    // Assert
+    expect(result).toEqual({ ok: false, error: CUSTOMER_DETAIL_ERRORS.propertyHasMembership });
+    expect(libMocks.deleteStoredAsset).not.toHaveBeenCalled();
+    expect(libMocks.deleteStoredPrefix).not.toHaveBeenCalled();
+  });
+
+  it("bloquea si hay un trabajo en curso y lo muestra en la ficha", async () => {
+    // Arrange
+    libMocks.deletePropertyWithRelations.mockRejectedValue(
+      new PropertyDeletionBlockedError("jobInProgress")
     );
+
+    // Act
+    const url = await redirectOf(deletePropertyFormAction(deleteForm()));
+
+    // Assert
+    expect(url).toBe(`${CUSTOMER_PATH}?feedback=action-error&error=propertyJobInProgress`);
+  });
+
+  it("si el borrado queda incompleto no se borra ninguna foto", async () => {
+    // Arrange
+    libMocks.deletePropertyWithRelations.mockRejectedValue(
+      new PropertyDeletionIncompleteError({ jobs: 1 })
+    );
+
+    // Act
+    const result = await deleteProperty(null, deleteForm());
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: CUSTOMER_DETAIL_ERRORS.propertyDeleteIncomplete,
+    });
+    expect(libMocks.deleteStoredPrefix).not.toHaveBeenCalled();
+  });
+
+  it("rechaza propiedades de otro cliente o inexistentes", async () => {
+    // Arrange
+    libMocks.deletePropertyWithRelations.mockResolvedValue(null);
+
+    // Act
+    const result = await deleteProperty(null, deleteForm());
 
     // Assert
     expect(result).toEqual({ ok: false, error: CUSTOMER_DETAIL_ERRORS.propertyNotFound });
+    expect(libMocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("propaga errores inesperados de la base de datos", async () => {
+    // Arrange
+    libMocks.deletePropertyWithRelations.mockRejectedValue(new Error("db down"));
+
+    // Act + Assert
+    await expect(deleteProperty(null, deleteForm())).rejects.toThrow("db down");
   });
 });
 

@@ -518,7 +518,8 @@ model MembershipSetup {
   extraLabel              String?
   feeAmountCents          Int
   totalAmountCents        Int
-  /// Fecha del primer cobro (9:00 en la zona horaria del negocio); después cada mes.
+  /// Fecha elegida para el SIGUIENTE cobro automático (9:00 del negocio); después cada mes.
+  /// El primer mes se cobra al guardar la tarjeta. El nombre de la columna es histórico.
   firstChargeOn           DateTime                @db.Timestamptz(3)
   delivery                MembershipSetupDelivery
   /// Solo EMAIL: cuándo enviar el correo. Null = enviar al crearla.
@@ -526,6 +527,8 @@ model MembershipSetup {
   sentAt                  DateTime?               @db.Timestamptz(3)
   reminderCount           Int                     @default(0)
   lastReminderAt          DateTime?               @db.Timestamptz(3)
+  /// Cuándo se avisó al equipo de que pasó el plazo de pago (7 días) sin pagar. Null = aún no.
+  overdueNotifiedAt       DateTime?               @db.Timestamptz(3)
   token                   String                  @unique
   tokenExpiresAt          DateTime                @db.Timestamptz(3)
   status                  MembershipSetupStatus   @default(PENDING)

@@ -17,6 +17,7 @@ const EVENT_COLOR: Record<string, string> = {
   INVOICE_SENT: "bg-indigo-100 text-indigo-700",
   PAYMENT_RECEIVED: "bg-emerald-100 text-emerald-700",
   MEMBERSHIP_PAYMENT_FAILED: "bg-rose-100 text-rose-700",
+  MEMBERSHIP_SETUP_OVERDUE: "bg-amber-100 text-amber-700",
 };
 
 function humanizeEventType(eventType: string) {

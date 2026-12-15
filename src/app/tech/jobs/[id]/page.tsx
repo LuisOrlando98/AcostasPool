@@ -107,9 +107,9 @@ export default async function TechJobUploadPage({
           customerPhone: job.customer.telefono ?? null,
           propertyName: getPropertyIndicator(job.property, job.customer._count.properties > 1),
           propertyAddress: job.property.address,
+          // Sin hora programada: el trabajo se agenda por día.
           scheduledTime: formatInBusinessTimeZone(job.scheduledDate, locale, {
-            hour: "2-digit",
-            minute: "2-digit",
+            dateStyle: "medium",
           }),
           serviceLabel: serviceDescriptor,
           priorityLabel:

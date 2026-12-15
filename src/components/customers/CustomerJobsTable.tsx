@@ -82,10 +82,10 @@ const FILTERS_MODAL_CARD_CLASS =
 
 const getJobDetailHref = (jobId: string) => `/admin/routes/${jobId}`;
 
+// Solo la fecha: los trabajos se agendan por día, sin hora programada.
 const formatDateTime = (value: string, locale: string) =>
   formatInBusinessTimeZone(value, locale, {
     dateStyle: "medium",
-    timeStyle: "short",
   });
 
 export default function CustomerJobsTable({ rows, actionTargetId }: CustomerJobsTableProps) {

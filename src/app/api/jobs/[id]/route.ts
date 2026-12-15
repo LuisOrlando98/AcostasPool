@@ -5,17 +5,11 @@ import { getServiceTierChecklist } from "@/lib/service-tiers";
 import { applyJobLifecycleUpdate } from "@/lib/jobs/lifecycle";
 import { prisma } from "@/lib/db";
 import { logAuditEvent } from "@/lib/audit/log";
-import { getBusinessTimeParts } from "@/lib/timezone";
+import { resolveSortOrderForEdit } from "@/lib/jobs/route-order";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
-
-const toSortOrder = (value: Date) =>
-  (() => {
-    const parts = getBusinessTimeParts(value);
-    return (parts?.hour ?? 0) * 60 + (parts?.minute ?? 0);
-  })();
 
 export async function PATCH(
   request: Request,
@@ -43,12 +37,24 @@ export async function PATCH(
     }
   }
 
-  if (typeof body.sortOrder === "number") {
-    data.sortOrder = body.sortOrder;
-  } else if (body.sortOrder === null) {
-    data.sortOrder = null;
-  } else if (nextScheduledDate) {
-    data.sortOrder = toSortOrder(nextScheduledDate);
+  // La posición en la ruta es del admin: guardar el trabajo sin mover su
+  // fecha/hora (notas, estado, técnico...) no la reinicia.
+  const previous = nextScheduledDate
+    ? await prisma.job.findUnique({
+        where: { id: String(jobId) },
+        select: { scheduledDate: true },
+      })
+    : null;
+  const nextSortOrder = resolveSortOrderForEdit({
+    requested:
+      typeof body.sortOrder === "number" || body.sortOrder === null
+        ? body.sortOrder
+        : undefined,
+    previousDate: previous?.scheduledDate ?? null,
+    nextDate: nextScheduledDate,
+  });
+  if (nextSortOrder !== undefined) {
+    data.sortOrder = nextSortOrder;
   }
 
   if (

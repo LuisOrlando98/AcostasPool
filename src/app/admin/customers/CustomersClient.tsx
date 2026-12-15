@@ -312,6 +312,9 @@ export default function CustomersClient({
           className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]"
         >
           <input type="hidden" name="returnTo" value={returnTo} />
+          <p className="text-xs text-slate-500 lg:col-span-2">
+            {t("admin.customers.new.requiredHint")}
+          </p>
           {createCustomerState.error ? (
             <div
               role="alert"
@@ -361,6 +364,7 @@ export default function CustomersClient({
                     type="email"
                     className="app-input mt-2 w-full px-4 py-3 text-sm"
                     placeholder={t("admin.customers.new.placeholders.email")}
+                    required
                   />
                 </div>
                 <div>
@@ -462,7 +466,7 @@ export default function CustomersClient({
                 {t("address.sectionSubtitle")}
               </p>
               <div className="mt-4">
-                <AddressAutocomplete />
+                <AddressAutocomplete required />
               </div>
               <label className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-xs text-sky-800">
                 <input

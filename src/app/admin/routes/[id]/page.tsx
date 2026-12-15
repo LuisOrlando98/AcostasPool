@@ -196,7 +196,6 @@ export default async function JobDetailPage({
               <p className="text-sm text-slate-500">
                 {formatInBusinessTimeZone(job.scheduledDate, locale, {
                   dateStyle: "medium",
-                  timeStyle: "short",
                 })}
               </p>
             </div>

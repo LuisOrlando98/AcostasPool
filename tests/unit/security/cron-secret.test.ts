@@ -49,8 +49,12 @@ describe("POST auto-optimize authentication", () => {
       optimizeRequest({ "x-cron-secret": ` ${CRON_SECRET} ` })
     );
 
+    // Autenticada, pero la pasada no reordena nada: el orden es del admin.
     expect(response.status).toBe(OK_STATUS);
-    expect(siteSettingsMock.getRouteAssistantConfig).toHaveBeenCalledTimes(1);
+    expect(await response.json()).toMatchObject({
+      skipped: true,
+      reason: "manual-order-protected",
+    });
   });
 
   it("rejects a wrong secret of the same length", async () => {

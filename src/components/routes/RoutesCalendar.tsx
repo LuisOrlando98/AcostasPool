@@ -1,5 +1,6 @@
 "use client";
 
+import { sortRouteDay } from "@/lib/jobs/route-order";
 import { useCallback, useId, useMemo, useState, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DateTime } from "luxon";
@@ -597,9 +598,22 @@ export default function RoutesCalendar({
     return map;
   }, [jobsState, planOccurrences, techFilter]);
 
-  const sortJobsForDay = (list: CalendarItem[]) => {
-    return sortJobsChronologically(list);
-  };
+  // El orden dentro del día es el que organizó el admin (posición guardada).
+  const sortJobsForDay = (list: CalendarItem[]) => sortRouteDay(list);
+
+  // Los trabajos no llevan hora programada: se agendan por dia. La unica hora
+  // que se muestra es la real, la de cuando el tecnico lo completo.
+  const getCompletedTimeLabel = (job: {
+    status: string;
+    completedAt?: string | null;
+  }) =>
+    job.status === "COMPLETED" && job.completedAt
+      ? new Date(job.completedAt).toLocaleTimeString(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: BUSINESS_TIMEZONE,
+        })
+      : "";
 
   const monthLabelRaw = monthStart.toLocaleDateString(locale, {
     month: "long",
@@ -1992,13 +2006,7 @@ export default function RoutesCalendar({
                       dragOverTarget?.jobId === job.id &&
                       draggingJobId !== job.id;
                     const dropPosition = dragOverTarget?.position;
-                    const timeLabel = job.showScheduledTime
-                      ? new Date(job.scheduledDate).toLocaleTimeString(locale, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          timeZone: BUSINESS_TIMEZONE,
-                        })
-                      : "";
+                    const timeLabel = getCompletedTimeLabel(job);
                     const serviceOption = serviceTypeOptions.find(
                       (option) => option.value === job.serviceType
                     );
@@ -2195,7 +2203,7 @@ export default function RoutesCalendar({
                           {timeLabel ? (
                             <span
                               className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600"
-                              title={t("admin.routes.labels.scheduledTime")}
+                              title={t("admin.routes.labels.completedTime")}
                             >
                               <svg
                                 viewBox="0 0 24 24"
@@ -2402,13 +2410,7 @@ export default function RoutesCalendar({
                     month: "short",
                     timeZone: BUSINESS_TIMEZONE,
                   });
-                  const timeLabel = job.showScheduledTime
-                    ? scheduled.toLocaleTimeString(locale, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone: BUSINESS_TIMEZONE,
-                      })
-                    : "";
+                  const timeLabel = getCompletedTimeLabel(job);
                   const propertyName = formatPropertyLabel(
                     job.property,
                     t("admin.routes.labels.propertyFallback")
@@ -2617,13 +2619,7 @@ export default function RoutesCalendar({
                       month: "short",
                       timeZone: BUSINESS_TIMEZONE,
                     });
-                    const timeLabel = job.showScheduledTime
-                      ? scheduled.toLocaleTimeString(locale, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          timeZone: BUSINESS_TIMEZONE,
-                        })
-                      : "";
+                    const timeLabel = getCompletedTimeLabel(job);
                     const propertyName = formatPropertyLabel(
                       job.property,
                       t("admin.routes.labels.propertyFallback")
@@ -3158,13 +3154,7 @@ export default function RoutesCalendar({
                         const tierLabel = job.serviceTierId
                           ? serviceTiersById.get(job.serviceTierId)?.name ?? null
                           : null;
-                        const timeLabel = job.showScheduledTime
-                          ? new Date(job.scheduledDate).toLocaleTimeString(locale, {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              timeZone: BUSINESS_TIMEZONE,
-                            })
-                          : "";
+                        const timeLabel = getCompletedTimeLabel(job);
                         const planLabel = getPlanDisplayName(job.planName);
                         const statusInfo =
                           statusMeta[job.status] ??
@@ -3513,25 +3503,6 @@ export default function RoutesCalendar({
                       <div className="mt-3 grid gap-3 sm:grid-cols-3">
                         <div>
                           <label
-                            htmlFor={`${draft.id}-time`}
-                            className="text-xs font-semibold uppercase tracking-wider text-slate-500"
-                          >
-                            {t("admin.routes.labels.time")}
-                          </label>
-                          <input
-                            id={`${draft.id}-time`}
-                            value={draft.scheduledTime}
-                            onChange={(event) =>
-                              updateDraft(draft.id, {
-                                scheduledTime: event.target.value,
-                              })
-                            }
-                            type="time"
-                            className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label
                             htmlFor={`${draft.id}-technician`}
                             className="text-xs font-semibold uppercase tracking-wider text-slate-500"
                           >
@@ -3867,9 +3838,6 @@ export default function RoutesCalendar({
                                   {jobModal.filterCleaned
                                     ? t("admin.routes.labels.filterCleaned")
                                     : null}
-                                  <span className="mt-1 block text-xs">
-                                    {t("admin.routes.labels.scheduledTimeHint")}
-                                  </span>
                                 </p>
                               ) : null}
                               <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -3887,25 +3855,6 @@ export default function RoutesCalendar({
                                     onChange={(event) =>
                                       updateJobModal({
                                         scheduledDate: event.target.value,
-                                      })
-                                    }
-                                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
-                                  />
-                                </div>
-                                <div>
-                                  <label
-                                    htmlFor={`${modalIdBase}-job-time`}
-                                    className="text-xs font-semibold uppercase tracking-wider text-slate-500"
-                                  >
-                                    {t("admin.routes.labels.time")}
-                                  </label>
-                                  <input
-                                    id={`${modalIdBase}-job-time`}
-                                    type="time"
-                                    value={jobModal.scheduledTime}
-                                    onChange={(event) =>
-                                      updateJobModal({
-                                        scheduledTime: event.target.value,
                                       })
                                     }
                                     className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
@@ -4075,23 +4024,6 @@ export default function RoutesCalendar({
                                       value={jobModal.moveDate}
                                       onChange={(event) =>
                                         updateJobModal({ moveDate: event.target.value })
-                                      }
-                                      className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label
-                                      htmlFor={`${modalIdBase}-move-time`}
-                                      className="text-xs font-semibold uppercase tracking-wider text-slate-500"
-                                    >
-                                      {t("admin.routes.labels.time")}
-                                    </label>
-                                    <input
-                                      id={`${modalIdBase}-move-time`}
-                                      type="time"
-                                      value={jobModal.moveTime}
-                                      onChange={(event) =>
-                                        updateJobModal({ moveTime: event.target.value })
                                       }
                                       className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
                                     />

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Revisión automática diaria y punto de partida. Es una preferencia global,
+ * Punto de partida de las rutas (la revisión automática diaria se retiró: el
+ * orden solo cambia cuando el admin aplica una propuesta). Es una preferencia global,
  * no un filtro: por eso vive en un modal detrás de un enlace discreto y no
  * dentro del formulario de la propuesta, donde competía con la acción
  * principal de la pantalla.
@@ -35,10 +36,8 @@ export default function AutomationModal({
   const { t } = useI18n();
   const baseId = useId();
   const titleId = `${baseId}-title`;
-  const toggleId = `${baseId}-toggle`;
   const originId = `${baseId}-origin`;
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const [enabled, setEnabled] = useState(settings.dailyAutoOptimizeEnabled);
   const [originAddress, setOriginAddress] = useState(settings.originAddress);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +48,8 @@ export default function AutomationModal({
     const fallback = t("admin.routes.assistant.messages.preferencesFailed");
     try {
       const response = await requestSettingsUpdate(
-        { dailyAutoOptimizeEnabled: enabled, originAddress: originAddress.trim() },
+        // Ningún proceso automático reordena rutas: la preferencia queda apagada.
+        { dailyAutoOptimizeEnabled: false, originAddress: originAddress.trim() },
         fallback
       );
       onSaved(response.config);
@@ -85,19 +85,6 @@ export default function AutomationModal({
         <p className="mt-2 text-sm text-slate-500">
           {t("admin.routes.assistant.automation.description")}
         </p>
-
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3">
-          <input
-            id={toggleId}
-            type="checkbox"
-            className="app-toggle shrink-0"
-            checked={enabled}
-            onChange={(event) => setEnabled(event.target.checked)}
-          />
-          <label htmlFor={toggleId} className="text-sm text-slate-700">
-            {t("admin.routes.assistant.automation.toggleLabel")}
-          </label>
-        </div>
 
         <div className="mt-4">
           <label

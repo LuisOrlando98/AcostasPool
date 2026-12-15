@@ -23,6 +23,7 @@ const geoMock = vi.hoisted(() => ({
 }));
 const travelMock = vi.hoisted(() => ({ getTravelMetricsForPairs: vi.fn() }));
 const lifecycleMock = vi.hoisted(() => ({ applyJobLifecycleUpdate: vi.fn() }));
+const policyMock = vi.hoisted(() => ({ isAutomaticRouteReorderAllowed: vi.fn(() => true) }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -40,6 +41,13 @@ vi.mock("@/lib/routing/travel", async (importOriginal) => {
 vi.mock("@/lib/jobs/lifecycle", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/jobs/lifecycle")>();
   return { ...actual, applyJobLifecycleUpdate: lifecycleMock.applyJobLifecycleUpdate };
+});
+vi.mock("@/lib/jobs/route-order", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/jobs/route-order")>();
+  return {
+    ...actual,
+    isAutomaticRouteReorderAllowed: policyMock.isAutomaticRouteReorderAllowed,
+  };
 });
 
 import { POST } from "@/app/api/internal/routes/assistant/auto-optimize/route";
@@ -71,6 +79,8 @@ const originalSecret = process.env.CRON_SECRET;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Los tests de la pasada simulan la regla abierta; el primero cubre la real.
+  policyMock.isAutomaticRouteReorderAllowed.mockReturnValue(true);
   process.env.CRON_SECRET = CRON_SECRET;
   settingsMock.getRouteAssistantConfig.mockResolvedValue({
     dailyAutoOptimizeEnabled: true,
@@ -91,6 +101,28 @@ afterEach(() => {
     return;
   }
   process.env.CRON_SECRET = originalSecret;
+});
+
+describe("auto-optimize: el orden del admin es ley", () => {
+  it("no reordena nada aunque la revisión automática esté activada", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/jobs/route-order")>(
+      "@/lib/jobs/route-order"
+    );
+    policyMock.isAutomaticRouteReorderAllowed.mockImplementation(
+      actual.isAutomaticRouteReorderAllowed
+    );
+    dbMock.jobFindMany.mockResolvedValue([planJobRecord("j1", TECH_A.id)]);
+
+    const response = await POST(optimizeRequest());
+
+    expect(await response.json()).toEqual({
+      ok: true,
+      skipped: true,
+      reason: "manual-order-protected",
+    });
+    expect(dbMock.jobFindMany).not.toHaveBeenCalled();
+    expect(lifecycleMock.applyJobLifecycleUpdate).not.toHaveBeenCalled();
+  });
 });
 
 describe("auto-optimize: cortocircuitos", () => {

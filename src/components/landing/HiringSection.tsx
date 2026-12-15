@@ -36,6 +36,9 @@ const HIRING_COPY: Record<
     pitch: string;
     callPromise: string;
     perks: [string, string, string];
+    tags: [string, string, string];
+    stepsTitle: string;
+    steps: [string, string, string];
     formTitle: string;
     formSubtitle: string;
     labels: Record<FieldKey, string>;
@@ -56,6 +59,13 @@ const HIRING_COPY: Record<
       "Steady weekly routes and real growth",
       "Tools, checklists, and a tech app that works",
       "A team that values professional pool work",
+    ],
+    tags: ["Pool technicians", "South Florida", "Call back in < 24h"],
+    stepsTitle: "How it works",
+    steps: [
+      "Send us your info in one minute",
+      "We call you in less than 24 hours",
+      "Meet the team and start your routes",
     ],
     formTitle: "Apply in one minute",
     formSubtitle: "Leave your contact info and tell us about your experience.",
@@ -91,6 +101,13 @@ const HIRING_COPY: Record<
       "Rutas semanales estables y crecimiento real",
       "Herramientas, checklists y una app de técnico que funciona",
       "Un equipo que valora el trabajo profesional de piscinas",
+    ],
+    tags: ["Piscineros", "Sur de Florida", "Te llamamos en < 24h"],
+    stepsTitle: "Cómo funciona",
+    steps: [
+      "Envíanos tus datos en un minuto",
+      "Te llamamos en menos de 24 horas",
+      "Conoce al equipo y empieza tus rutas",
     ],
     formTitle: "Aplica en un minuto",
     formSubtitle: "Déjanos tu contacto y cuéntanos tu experiencia.",
@@ -260,19 +277,49 @@ export default function HiringSection({
   }
 
   return (
-    <section id="hiring" className="lp-section">
+    <section id="hiring" className="lp-section lp-hiring-section" aria-labelledby="hiring-title">
       <div className="lp-container">
+        <div className="lp-hiring-band">
+        <header className="lp-hiring-header" data-lp-reveal={revealAttribute}>
+          <p className="lp-hiring-badge">
+            <span className="lp-hiring-pulse" aria-hidden="true" />
+            {copy.kicker}
+          </p>
+          <h2 id="hiring-title">{copy.title}</h2>
+          <p className="lp-hiring-subtitle">{copy.subtitle}</p>
+          <ul className="lp-hiring-tags">
+            {copy.tags.map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+        </header>
+
         <div className="lp-hiring-grid">
-          <div className="lp-hiring-pitch lp-surface" data-lp-reveal={revealAttribute}>
-            <p className="lp-hiring-kicker">{copy.kicker}</p>
-            <h2>{copy.title}</h2>
-            <p className="lp-hiring-subtitle">{copy.subtitle}</p>
+          <div className="lp-hiring-pitch" data-lp-reveal={revealAttribute}>
             <p className="lp-hiring-text">{copy.pitch}</p>
             <ul className="lp-hiring-perks">
               {copy.perks.map((perk) => (
-                <li key={perk}>{perk}</li>
+                <li key={perk}>
+                  <span className="lp-hiring-check" aria-hidden="true">
+                    ✓
+                  </span>
+                  {perk}
+                </li>
               ))}
             </ul>
+            <div className="lp-hiring-steps">
+              <p className="lp-hiring-steps-title">{copy.stepsTitle}</p>
+              <ol>
+                {copy.steps.map((step, index) => (
+                  <li key={step}>
+                    <span className="lp-hiring-step-number" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </div>
             <p className="lp-hiring-promise">{copy.callPromise}</p>
           </div>
 
@@ -282,7 +329,7 @@ export default function HiringSection({
             data-lp-reveal={revealAttribute}
           >
             <div className="lp-contact-form-head">
-              <h2>{copy.formTitle}</h2>
+              <h3>{copy.formTitle}</h3>
               <p>{copy.formSubtitle}</p>
             </div>
 
@@ -373,6 +420,7 @@ export default function HiringSection({
               </p>
             </div>
           </form>
+        </div>
         </div>
       </div>
     </section>

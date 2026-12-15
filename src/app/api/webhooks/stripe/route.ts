@@ -15,6 +15,89 @@ function isUniqueConstraintError(error: unknown) {
   );
 }
 
+type MembershipInvoicePayment = {
+  customerId: string;
+  membershipId: string;
+  amountCents: number;
+  stripeInvoiceId: string;
+};
+
+/**
+ * Registra el cobro de una factura de suscripción UNA sola vez.
+ *
+ * El primer cobro de una membresía llega por dos eventos de Stripe sin orden
+ * garantizado (`checkout.session.completed` e `invoice.payment_succeeded`) y
+ * los dos intentan registrarlo. El candado por factura hace que el segundo
+ * espere al primero y vea el pago ya guardado, así que nunca se duplica.
+ * Devuelve true si este llamante creó el pago.
+ */
+async function recordMembershipInvoicePaymentOnce(input: MembershipInvoicePayment) {
+  if (input.amountCents <= 0) {
+    return false;
+  }
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.stripeInvoiceId}))`;
+    const existing = await tx.payment.findFirst({
+      where: { stripeInvoiceId: input.stripeInvoiceId },
+      select: { id: true },
+    });
+    if (existing) {
+      return false;
+    }
+    await tx.payment.create({
+      data: {
+        customerId: input.customerId,
+        membershipId: input.membershipId,
+        amountCents: input.amountCents,
+        currency: "usd",
+        status: "SUCCEEDED",
+        method: "CARD",
+        stripeInvoiceId: input.stripeInvoiceId,
+        paidAt: new Date(),
+      },
+    });
+    return true;
+  });
+  if (created) {
+    await createNotification({
+      customerId: input.customerId,
+      recipientRole: "ADMIN",
+      eventType: "PAYMENT_RECEIVED",
+      severity: "INFO",
+      payload: {
+        membershipId: input.membershipId,
+        amountCents: input.amountCents,
+        source: "Stripe autopay",
+      },
+    });
+  }
+  return created;
+}
+
+/**
+ * Primer mes cobrado en el propio checkout (al guardar la tarjeta). Se registra
+ * aquí porque `invoice.payment_succeeded` puede haber llegado ANTES de que
+ * existiera la membresía y entonces se descartó sin guardar el pago.
+ */
+async function recordCheckoutFirstPayment(
+  session: Stripe.Checkout.Session,
+  customerId: string,
+  membershipId: string
+) {
+  const stripeInvoiceId =
+    typeof session.invoice === "string" ? session.invoice : (session.invoice?.id ?? null);
+  const amountCents = session.amount_total ?? 0;
+  if (!stripeInvoiceId || session.payment_status !== "paid" || amountCents <= 0) {
+    return;
+  }
+  await recordMembershipInvoicePaymentOnce({
+    customerId,
+    membershipId,
+    amountCents,
+    stripeInvoiceId,
+  });
+}
+
 async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
   if (session.mode === "payment") {
     const invoiceId = session.metadata?.invoiceId;
@@ -93,6 +176,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
       if (membershipSetupId) {
         await completeMembershipSetup(membershipSetupId, existing.id);
       }
+      await recordCheckoutFirstPayment(session, existing.customerId, existing.id);
       return;
     }
 
@@ -121,6 +205,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     if (membershipSetupId) {
       await completeMembershipSetup(membershipSetupId, created.id);
     }
+    await recordCheckoutFirstPayment(session, customerId, created.id);
     revalidateAttentionPaths(customerId);
   }
 }
@@ -140,44 +225,27 @@ async function handleInvoicePaymentSucceeded(stripeInvoiceObject: Stripe.Invoice
     return;
   }
 
-  const existingPayment = await prisma.payment.findFirst({
-    where: { stripeInvoiceId: stripeInvoiceObject.id },
-  });
-  if (existingPayment) {
-    return;
+  // La factura de $0 del periodo de espera no es un cobro: no se registra.
+  if (stripeInvoiceObject.id && stripeInvoiceObject.amount_paid > 0) {
+    await recordMembershipInvoicePaymentOnce({
+      customerId: membership.customerId,
+      membershipId: membership.id,
+      amountCents: stripeInvoiceObject.amount_paid,
+      stripeInvoiceId: stripeInvoiceObject.id,
+    });
   }
 
-  const line = stripeInvoiceObject.lines.data[0];
-  const paidAt = new Date();
-
-  await recordPayment({
-    customerId: membership.customerId,
-    membershipId: membership.id,
-    amountCents: stripeInvoiceObject.amount_paid,
-    status: "SUCCEEDED",
-    method: "CARD",
-    stripeInvoiceId: stripeInvoiceObject.id ?? null,
-    paidAt,
-  });
-
+  // El periodo sale de la línea de la suscripción; los cargos únicos (primer
+  // mes cobrado en el checkout) no tienen periodo mensual y no deben pisarlo.
+  const line = stripeInvoiceObject.lines.data.find(
+    (item) => item.parent?.type === "subscription_item_details"
+  );
   await prisma.membership.update({
     where: { id: membership.id },
     data: {
       status: "ACTIVE",
       currentPeriodStart: line ? new Date(line.period.start * 1000) : membership.currentPeriodStart,
       currentPeriodEnd: line ? new Date(line.period.end * 1000) : membership.currentPeriodEnd,
-    },
-  });
-
-  await createNotification({
-    customerId: membership.customerId,
-    recipientRole: "ADMIN",
-    eventType: "PAYMENT_RECEIVED",
-    severity: "INFO",
-    payload: {
-      membershipId: membership.id,
-      amountCents: stripeInvoiceObject.amount_paid,
-      source: "Stripe autopay",
     },
   });
   revalidateAttentionPaths(membership.customerId);

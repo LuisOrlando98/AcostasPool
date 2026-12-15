@@ -40,8 +40,11 @@ export type MembershipSetupSummary = {
   extraLabel: string | null;
   feeCents: number;
   totalCents: number;
-  firstChargeLabel: string;
-  firstChargeIsPast: boolean;
+  /** Siguiente cobro automático (el primer mes se cobra al guardar la tarjeta). */
+  nextChargeLabel: string;
+  /** Fecha límite para pagar (7 días); null si el correo programado aún no salió. */
+  paymentDeadlineLabel: string | null;
+  paymentOverdue: boolean;
   scheduledSendLabel: string | null;
   sentLabel: string | null;
   reminderCount: number;
@@ -222,9 +225,19 @@ export default function CustomerMembershipSection({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span
                 className="app-chip px-2.5 py-0.5 text-[11px] font-semibold"
-                data-tone={pendingSetup.status === "SENT" ? "info" : "warning"}
+                data-tone={
+                  pendingSetup.paymentOverdue
+                    ? "danger"
+                    : pendingSetup.status === "SENT"
+                      ? "info"
+                      : "warning"
+                }
               >
-                {t("admin.customers.detail.membership.pending.title")}
+                {t(
+                  pendingSetup.paymentOverdue
+                    ? "admin.customers.detail.membership.pending.titleOverdue"
+                    : "admin.customers.detail.membership.pending.title"
+                )}
               </span>
               <p className="text-sm font-semibold text-slate-900">
                 {formatCurrency(pendingSetup.totalCents / CENTS_PER_UNIT)}
@@ -255,13 +268,26 @@ export default function CustomerMembershipSection({
                   })}
                 </li>
               ) : null}
+              <li>{t("admin.customers.detail.membership.pending.firstMonthNow")}</li>
               <li>
-                {pendingSetup.firstChargeIsPast
-                  ? t("admin.customers.detail.membership.pending.firstChargeNow")
-                  : t("admin.customers.detail.membership.pending.firstCharge", {
-                      date: pendingSetup.firstChargeLabel,
-                    })}
+                {t("admin.customers.detail.membership.pending.nextCharge", {
+                  date: pendingSetup.nextChargeLabel,
+                })}
               </li>
+              {pendingSetup.paymentDeadlineLabel ? (
+                <li
+                  className={
+                    pendingSetup.paymentOverdue ? "font-semibold text-rose-700" : undefined
+                  }
+                >
+                  {t(
+                    pendingSetup.paymentOverdue
+                      ? "admin.customers.detail.membership.pending.overdue"
+                      : "admin.customers.detail.membership.pending.deadline",
+                    { date: pendingSetup.paymentDeadlineLabel }
+                  )}
+                </li>
+              ) : null}
             </ul>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <a

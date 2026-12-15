@@ -149,6 +149,10 @@ function getNotificationLink(
   if (eventType === "CONTRACT_READY_TO_SIGN" && role === "CUSTOMER") {
     return "/client/contract";
   }
+  const overdueCustomerId = typeof data.customerId === "string" ? data.customerId : null;
+  if (eventType === "MEMBERSHIP_SETUP_OVERDUE" && role === "ADMIN" && overdueCustomerId) {
+    return `/admin/customers/${encodeURIComponent(overdueCustomerId)}`;
+  }
   if (
     (eventType === "PAYMENT_RECEIVED" || eventType === "MEMBERSHIP_PAYMENT_FAILED") &&
     role === "ADMIN"

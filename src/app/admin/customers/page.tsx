@@ -28,6 +28,9 @@ export type CreateCustomerState = {
   error: string | null;
 };
 
+/** Comprobacion basica de formato: algo@dominio.ext, sin espacios. */
+const CUSTOMER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 async function createCustomer(
   _prevState: CreateCustomerState,
   formData: FormData
@@ -75,6 +78,16 @@ async function createCustomer(
 
   if (!nombre) {
     return { error: t("admin.customers.new.errors.nameRequired") };
+  }
+  // Minimo para crear un cliente: nombre, correo y direccion completa.
+  if (!email) {
+    return { error: t("admin.customers.new.errors.emailRequired") };
+  }
+  if (!CUSTOMER_EMAIL_PATTERN.test(email)) {
+    return { error: t("admin.customers.new.errors.emailInvalid") };
+  }
+  if (!direccionLinea1 || !ciudad || !estadoProvincia || !codigoPostal) {
+    return { error: t("admin.customers.new.errors.addressRequired") };
   }
   if (telefonoRaw && !telefono) {
     return { error: t("admin.customers.new.errors.invalidPhone") };

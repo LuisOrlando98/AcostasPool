@@ -7,6 +7,12 @@ import CustomerJobsTable from "@/components/customers/CustomerJobsTable";
 import CustomerPlansTable from "@/components/customers/CustomerPlansTable";
 import CustomerRepositoryExplorer from "@/components/customers/CustomerRepositoryExplorer";
 import DeleteCustomerButton from "@/components/customers/DeleteCustomerButton";
+import {
+  IN_PROGRESS_JOB_STATUSES,
+  LIVE_MEMBERSHIP_STATUSES as PROPERTY_BLOCKING_MEMBERSHIP_STATUSES,
+  resolvePropertyDeletionBlocker,
+  type PropertyDeletionImpact,
+} from "@/lib/customers/delete-property";
 import ActionErrorToast from "@/components/customers/forms/ActionErrorToast";
 import CustomerContractSection, {
   type ContractSummary,
@@ -45,7 +51,10 @@ import {
   formatInBusinessTimeZone,
 } from "@/lib/timezone";
 import { nextPaymentDayDate } from "@/lib/payments/membership";
-import { membershipSetupPayLink } from "@/lib/payments/membership-setup";
+import {
+  membershipSetupPayLink,
+  membershipSetupTimeline,
+} from "@/lib/payments/membership-setup";
 import {
   createJob,
   createProperty,
@@ -312,6 +321,27 @@ export default async function CustomerDetailPage({
     notes: plan.notes,
     customerId: customer.id,
   }));
+  // Lo que se perderia al eliminar cada propiedad: se muestra en su zona de
+  // eliminacion para que el admin confirme sabiendo exactamente que se borra.
+  const buildPropertyDeletionImpact = (propertyId: string): PropertyDeletionImpact => {
+    const propertyJobs = customer.jobs.filter((job) => job.propertyId === propertyId);
+    return {
+      jobs: propertyJobs.length,
+      completedJobs: propertyJobs.filter((job) => job.status === "COMPLETED").length,
+      jobPhotos: propertyJobs.reduce((total, job) => total + job.photos.length, 0),
+      plans: customer.servicePlans.filter((plan) => plan.propertyId === propertyId).length,
+      blocker: resolvePropertyDeletionBlocker({
+        liveMemberships: customer.memberships.filter(
+          (membership) =>
+            membership.propertyId === propertyId &&
+            (PROPERTY_BLOCKING_MEMBERSHIP_STATUSES as readonly string[]).includes(membership.status)
+        ).length,
+        jobsInProgress: propertyJobs.filter((job) =>
+          (IN_PROGRESS_JOB_STATUSES as readonly string[]).includes(job.status)
+        ).length,
+      }),
+    };
+  };
   const propertyRows = customer.properties.map((property) => ({
     id: property.id,
     name: property.name,
@@ -339,6 +369,7 @@ export default async function CustomerDetailPage({
     pumpHorsepower: property.pumpHorsepower,
     poolCondition: readPoolCondition(property.poolCondition),
     poolConditionNotes: property.poolConditionNotes,
+    deletionImpact: buildPropertyDeletionImpact(property.id),
   }));
   const invoicesRows = customer.invoices.map((invoice) => ({
     id: invoice.id,
@@ -449,7 +480,10 @@ export default async function CustomerDetailPage({
         (setup) => setup.propertyId === primaryProperty?.id
       ) ?? null);
   const setupNow = new Date();
-  const pendingSetup: MembershipSetupSummary | null = pendingSetupRecord
+  const pendingTimeline = pendingSetupRecord
+    ? membershipSetupTimeline(pendingSetupRecord, setupNow)
+    : null;
+  const pendingSetup: MembershipSetupSummary | null = pendingSetupRecord && pendingTimeline
     ? {
         id: pendingSetupRecord.id,
         status: pendingSetupRecord.status === "SENT" ? "SENT" : "PENDING",
@@ -459,10 +493,15 @@ export default async function CustomerDetailPage({
         extraLabel: pendingSetupRecord.extraLabel,
         feeCents: pendingSetupRecord.feeAmountCents,
         totalCents: pendingSetupRecord.totalAmountCents,
-        firstChargeLabel: formatInBusinessTimeZone(pendingSetupRecord.firstChargeOn, locale, {
+        nextChargeLabel: formatInBusinessTimeZone(pendingTimeline.nextChargeOn, locale, {
           dateStyle: "long",
         }),
-        firstChargeIsPast: pendingSetupRecord.firstChargeOn.getTime() <= setupNow.getTime(),
+        paymentDeadlineLabel: pendingTimeline.paymentDeadline
+          ? formatInBusinessTimeZone(pendingTimeline.paymentDeadline, locale, {
+              dateStyle: "long",
+            })
+          : null,
+        paymentOverdue: pendingTimeline.overdue,
         scheduledSendLabel: pendingSetupRecord.scheduledSendAt
           ? formatInBusinessTimeZone(pendingSetupRecord.scheduledSendAt, locale, {
               dateStyle: "long",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import type { PropertyDeletionImpact } from "@/lib/customers/delete-property";
 import AddressAutocompleteSingle from "@/components/ui/AddressAutocompleteSingle";
 import AppModal from "@/components/ui/AppModal";
 import { useI18n } from "@/i18n/client";
@@ -38,6 +39,7 @@ type PropertyRow = {
   pumpHorsepower: string | null;
   poolCondition: PoolConditionEntry[];
   poolConditionNotes: string | null;
+  deletionImpact: PropertyDeletionImpact;
 };
 
 const CONDITION_STATUS_STYLES: Record<
@@ -822,12 +824,47 @@ export default function AdminCustomerProperties({
                   <p className="app-modal-danger-subtitle">
                     {t("admin.customers.detail.properties.edit.danger.subtitle")}
                   </p>
+                  {activeProperty.deletionImpact.blocker ? (
+                    <p className="mt-2 text-xs font-semibold text-rose-700" role="alert">
+                      {t(
+                        activeProperty.deletionImpact.blocker === "membership"
+                          ? "admin.customers.detail.properties.edit.danger.blockedMembership"
+                          : "admin.customers.detail.properties.edit.danger.blockedJobInProgress"
+                      )}
+                    </p>
+                  ) : activeProperty.deletionImpact.jobs > 0 ||
+                    activeProperty.deletionImpact.plans > 0 ? (
+                    <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-rose-700">
+                      <li>
+                        {t("admin.customers.detail.properties.edit.danger.impactJobs", {
+                          jobs: activeProperty.deletionImpact.jobs,
+                          completed: activeProperty.deletionImpact.completedJobs,
+                        })}
+                      </li>
+                      <li>
+                        {t("admin.customers.detail.properties.edit.danger.impactPhotos", {
+                          photos: activeProperty.deletionImpact.jobPhotos,
+                        })}
+                      </li>
+                      <li>
+                        {t("admin.customers.detail.properties.edit.danger.impactPlans", {
+                          plans: activeProperty.deletionImpact.plans,
+                        })}
+                      </li>
+                      <li>{t("admin.customers.detail.properties.edit.danger.impactKept")}</li>
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-500">
+                      {t("admin.customers.detail.properties.edit.danger.impactNone")}
+                    </p>
+                  )}
                 </div>
                 <label className="flex items-center gap-2 text-xs font-semibold text-rose-700">
                   <input
                     type="checkbox"
                     checked={confirmDelete}
                     onChange={(event) => setConfirmDelete(event.target.checked)}
+                    disabled={Boolean(activeProperty.deletionImpact.blocker)}
                     className="h-4 w-4 rounded border-rose-300"
                   />
                   {t("admin.customers.detail.properties.edit.danger.confirm")}
@@ -842,7 +879,7 @@ export default function AdminCustomerProperties({
                   />
                   <button
                     type="submit"
-                    disabled={!confirmDelete}
+                    disabled={!confirmDelete || Boolean(activeProperty.deletionImpact.blocker)}
                     className="rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {t("common.actions.delete")}

@@ -131,7 +131,7 @@ describe("constantes y helpers puros", () => {
     expect(toAssistantJobStatus("COMPLETED")).toBe("SCHEDULED");
   });
 
-  it("getEffectiveTechnicianId prefiere el técnico del plan sobre el asignado", () => {
+  it("getEffectiveTechnicianId respeta el técnico asignado por el admin sobre el del plan", () => {
     const withPlan = record({
       id: "r1",
       technicianId: TECH_A.id,
@@ -142,9 +142,15 @@ describe("constantes y helpers puros", () => {
       technicianId: TECH_A.id,
       plan: { id: "plan-2", name: GLOBAL_PLAN_NAME, technicianId: null },
     });
+    const unassignedWithPlan = record({
+      id: "r4",
+      technicianId: null,
+      plan: { id: "plan-4", name: GLOBAL_PLAN_NAME, technicianId: TECH_B.id },
+    });
 
-    expect(getEffectiveTechnicianId(withPlan)).toBe(TECH_B.id);
+    expect(getEffectiveTechnicianId(withPlan)).toBe(TECH_A.id);
     expect(getEffectiveTechnicianId(withoutPlanTechnician)).toBe(TECH_A.id);
+    expect(getEffectiveTechnicianId(unassignedWithPlan)).toBe(TECH_B.id);
     expect(getEffectiveTechnicianId(record({ id: "r3" }))).toBeNull();
   });
 
@@ -275,7 +281,7 @@ describe("loadRouteAssistantJobs: consulta y cortocircuitos", () => {
 });
 
 describe("loadRouteAssistantJobs: mapeo a RouteAssistantJob", () => {
-  it("mapea un trabajo de plan global con técnico bloqueado, grupo y coordenadas por id de propiedad", async () => {
+  it("mapea un trabajo de plan global bloqueado al técnico que tiene asignado (no al del plan), grupo y coordenadas por id de propiedad", async () => {
     const loaded = record({
       id: "r1",
       technicianId: TECH_A.id,
@@ -302,13 +308,13 @@ describe("loadRouteAssistantJobs: mapeo a RouteAssistantJob", () => {
         planName: GLOBAL_PLAN_NAME,
         routeGroupId: buildRecurringRouteGroupId({
           planName: GLOBAL_PLAN_NAME,
-          technicianId: TECH_B.id,
+          technicianId: TECH_A.id,
         }),
         routeGroupLabel: buildRecurringRouteGroupLabel({
           planName: GLOBAL_PLAN_NAME,
-          technicianName: TECH_B.name,
+          technicianName: TECH_A.name,
         }),
-        lockedTechnicianId: TECH_B.id,
+        lockedTechnicianId: TECH_A.id,
         scheduledDate: SCHEDULED_DATE,
         estimatedDurationMinutes: SERVICE_MINUTES,
         coordinates: MIAMI_POINT,

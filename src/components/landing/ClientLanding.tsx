@@ -879,6 +879,29 @@ export default function ClientLanding({
             </div>
           </div>
 
+          <div className="lp-container">
+            <a
+              href="#hiring"
+              className="lp-hiring-banner"
+              onClick={(event) => handleNavClick(event, "hiring")}
+            >
+              <span className="lp-hiring-banner-badge">
+                <span className="lp-hiring-pulse" aria-hidden="true" />
+                {language === "es" ? "Estamos contratando" : "We're hiring"}
+              </span>
+              <span className="lp-hiring-banner-text">
+                {language === "es"
+                  ? "Buscamos piscineros profesionales en el sur de Florida. Únete al equipo."
+                  : "We're looking for professional pool technicians in South Florida. Join the team."}
+              </span>
+              <span className="lp-hiring-banner-cta">
+                {language === "es" ? "Aplicar ahora" : "Apply now"}
+                <span className="lp-hiring-banner-arrow" aria-hidden="true">
+                  →
+                </span>
+              </span>
+            </a>
+          </div>
         </section>
 
         <section id="services" className="lp-section lp-services-section">

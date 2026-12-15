@@ -38,12 +38,6 @@ const formatDate = (value: string, locale: string) =>
     dateStyle: "medium",
   });
 
-const formatTime = (value: string, locale: string) =>
-  formatInBusinessTimeZone(value, locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
 const PAGE_SIZE = 8;
 
 export default function CustomerPlansTable({
@@ -248,9 +242,6 @@ export default function CustomerPlansTable({
               ) : (
                 pagedRows.map((plan) => {
                   const displayName = getPlanDisplayName(plan.name);
-                  const nextTime = plan.preferredTime
-                    ? formatTime(plan.nextRunAt, locale)
-                    : "";
                   return (
                     <tr key={plan.id} className="bg-white transition hover:bg-sky-50/40">
                       <td className="px-3 py-3">
@@ -281,7 +272,7 @@ export default function CustomerPlansTable({
                       </td>
                       <td className="px-3 py-3 text-[11px] text-slate-500">
                         {formatDate(plan.nextRunAt, locale)}
-                        {nextTime ? ` | ${nextTime}` : ""}
+                        
                       </td>
                       <td className="px-3 py-3 text-[11px] text-slate-500">
                         <p

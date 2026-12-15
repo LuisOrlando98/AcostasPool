@@ -67,7 +67,9 @@ export default function InvoiceCreateForm({
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
   const [invoiceType, setInvoiceType] = useState<InvoiceType>("STANDARD");
-  const [taxExempt, setTaxExempt] = useState(false);
+  // Por defecto NO se cobra el 7%: el negocio solo suma el cargo por procesamiento
+  // de tarjeta (al pagar en linea). Desmarcar la casilla lo vuelve a aplicar.
+  const [taxExempt, setTaxExempt] = useState(true);
   const [lines, setLines] = useState<LineDraft[]>([createLine()]);
   const [formError, setFormError] = useState<string | null>(null);
   const [customerMissing, setCustomerMissing] = useState(false);

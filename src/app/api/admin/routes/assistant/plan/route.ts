@@ -82,7 +82,13 @@ function createScopeFilter(input: {
     }
     const technicianId = getEffectiveTechnicianId(record);
     if (!technicianId) {
-      return input.includeUnassigned && matchesQuery(record, normalizedQuery);
+      // Con técnicos elegidos solo entran SUS rutas: un trabajo sin técnico no
+      // se le adjudica a nadie por el mero hecho de haber filtrado.
+      return (
+        input.includeUnassigned &&
+        selectedTechnicians.size === 0 &&
+        matchesQuery(record, normalizedQuery)
+      );
     }
     if (selectedTechnicians.size > 0 && !selectedTechnicians.has(technicianId)) {
       return false;

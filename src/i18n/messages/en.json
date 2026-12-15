@@ -302,7 +302,8 @@
         "ROUTE_UPDATED": "Notify when route timing changes may affect your visit.",
         "INVOICE_SENT": "Notify when a new invoice is sent to this customer.",
         "PAYMENT_RECEIVED": "Notify when a payment is received (Stripe or manually recorded).",
-        "MEMBERSHIP_PAYMENT_FAILED": "Notify when a customer's autopay membership charge fails."
+        "MEMBERSHIP_PAYMENT_FAILED": "Notify when a customer's autopay membership charge fails.",
+        "MEMBERSHIP_SETUP_OVERDUE": "Notify when a customer does not pay their membership within 7 days."
       }
     },
     "group": {
@@ -319,9 +320,11 @@
       "ROUTE_UPDATED": "Route updated",
       "INVOICE_SENT": "Invoice sent",
       "PAYMENT_RECEIVED": "Payment received",
-      "MEMBERSHIP_PAYMENT_FAILED": "Autopay charge failed"
+      "MEMBERSHIP_PAYMENT_FAILED": "Autopay charge failed",
+      "MEMBERSHIP_SETUP_OVERDUE": "Membership not paid on time"
     },
     "paymentReceived": "Payment received",
+    "membershipSetupOverdue": "Membership not paid on time",
     "membershipPaymentFailed": "Autopay charge failed"
   },
   "account": {
@@ -703,9 +706,9 @@
           "addressFilter": "Filter by city, ZIP, street, or customer..."
         },
         "automation": {
-          "title": "Automatic review",
-          "link": "Daily automatic review...",
-          "description": "When enabled, every day at 5:30 AM the route for that day is reviewed and reordered while keeping assignments.",
+          "title": "Starting point",
+          "link": "Route starting point...",
+          "description": "Routes are only reordered when you apply an assistant proposal: nothing changes them automatically.",
           "toggleLabel": "Enable the daily automatic review (5:30 AM)",
           "originHint": "Address routes start from and return to."
         },
@@ -720,7 +723,7 @@
           "generating": "Generating...",
           "apply": "Apply selected proposal",
           "applying": "Applying...",
-          "savePreferences": "Save automation",
+          "savePreferences": "Save",
           "savingPreferences": "Saving...",
           "move": "Move",
           "remove": "Remove",
@@ -1049,6 +1052,7 @@
         "scheduledTime": "Scheduled time",
         "completedAt": "Completed on {{value}}.",
         "filterCleaned": "The filter was cleaned.",
+        "completedTime": "Time completed",
         "scheduledTimeHint": "The scheduled time is only a reference for the route order: service is booked per day. The real time is the completion time.",
         "propertyFallback": "Property",
         "saveHint": "Save to apply the job changes.",
@@ -1407,6 +1411,7 @@
       },
       "new": {
         "kicker": "New customer",
+        "requiredHint": "Required to create a customer: name, email and full address.",
         "title": "Customer profile",
         "sections": {
           "personal": {
@@ -1440,6 +1445,9 @@
         },
         "errors": {
           "nameRequired": "First name is required.",
+          "emailRequired": "Email is required to create a customer.",
+          "emailInvalid": "The email is not valid. Check that it is typed correctly.",
+          "addressRequired": "The address is required: fill in address, city, state and ZIP code.",
           "invalidPhone": "That phone number isn't valid. Check that it has 10 digits (or 11 starting with 1).",
           "invalidPhoneSecondary": "That secondary phone number isn't valid. Check that it has 10 digits (or 11 starting with 1).",
           "emailInUse": "That email is already in use by another account.",
@@ -1604,7 +1612,14 @@
             },
             "danger": {
               "title": "Danger zone",
-              "subtitle": "Confirm before removing this property from the customer.",
+              "subtitle": "Deleting the property also deletes everything attached to it. This cannot be undone.",
+              "impactJobs": "{{jobs}} job(s) at this property will be deleted ({{completed}} already completed, with their history).",
+              "impactPhotos": "{{photos}} photo(s) from those jobs will be deleted.",
+              "impactPlans": "{{plans}} recurring plan(s) will be deleted: no more visits will be generated.",
+              "impactKept": "The customer\u0027s invoices and payments are NOT deleted.",
+              "impactNone": "This property has no jobs or plans: it can be deleted without losing anything.",
+              "blockedMembership": "Cannot be deleted yet: it has a membership with active autopay. Cancel the membership first.",
+              "blockedJobInProgress": "Cannot be deleted yet: a job is in progress at this property.",
               "confirm": "Confirm deletion"
             }
           },
@@ -1687,8 +1702,9 @@
           "planNotFound": "The recurring plan was not found for this customer.",
           "emailInUse": "That email already belongs to another user.",
           "inviteFailed": "The portal invite could not be sent. Check the customer's email and try again.",
-          "propertyHasJobs": "This property has jobs linked to it and cannot be deleted.",
-          "propertyHasPlans": "This property has recurring plans linked to it and cannot be deleted.",
+          "propertyHasMembership": "This property has a membership with active autopay. Cancel the membership first, then delete the property.",
+          "propertyJobInProgress": "A job is in progress at this property (technician on the way or working). Wait until it finishes to delete it.",
+          "propertyDeleteIncomplete": "Not everything could be deleted safely, so NOTHING was deleted. The property is untouched.",
           "confirmationMismatch": "Type the confirmation word to delete this customer.",
           "firstNameRequired": "First name is required.",
           "phoneInvalid": "The phone number is not a valid US number.",
@@ -1783,8 +1799,8 @@
             "extraHint": "Optional. A monthly cost specific to this customer; shown as its own line on the charge.",
             "extraDefaultLabel": "Additional charge",
             "feeLine": "Processing fee ({{label}})",
-            "firstChargeLabel": "First charge date",
-            "firstChargeHint": "Prefilled with the payment day on file; you can change it. Billing repeats monthly on that date. If you pick today, the card is charged on activation.",
+            "firstChargeLabel": "Next automatic charge date",
+            "firstChargeHint": "The customer has 7 days to pay, and the full first month is charged when the card is saved. This is the date of the NEXT charge; billing then repeats monthly on that day. Prefilled with the payment day on file; you can change it. If it falls less than 2 days after payment, it moves to the following month.",
             "deliveryLabel": "How the card is collected",
             "emailNow": "Send email now",
             "emailNowHint": "The customer gets a secure link (no login needed) to save their card.",
@@ -1802,7 +1818,7 @@
             "errors": {
               "generic": "Could not save the setup. Please try again.",
               "emailRequired": "The customer needs an email address to receive the link.",
-              "firstChargeInvalid": "Choose a valid first charge date.",
+              "firstChargeInvalid": "Choose a valid next automatic charge date.",
               "sendDateInvalid": "Choose a valid email send date.",
               "priceInvalid": "Enter a valid monthly price greater than zero.",
               "extraInvalid": "The additional amount is not valid (numbers only, e.g. 20 or 20.50)."
@@ -1815,6 +1831,11 @@
             "statusInPerson": "Set up for in-person card collection.",
             "statusSent": "Email sent on {{date}}; the customer hasn't saved a card yet.",
             "reminders": "Reminders sent: {{count}} (automatic after 3 and 7 days).",
+            "titleOverdue": "Payment overdue",
+            "firstMonthNow": "First month: charged in full when the card is saved.",
+            "nextCharge": "Next automatic charge: {{date}}, then monthly.",
+            "deadline": "Has until {{date}} to pay (7 days).",
+            "overdue": "Not paid on time: payment was due by {{date}}. The link is still active.",
             "firstCharge": "First charge: {{date}}.",
             "firstChargeNow": "First charge: when the card is activated.",
             "chargeInPerson": "Collect card in person",
@@ -2240,7 +2261,7 @@
           "qty": "Qty",
           "unitPrice": "Price",
           "lineTotal": "Total",
-          "taxExempt": "Customer is exempt from taxes",
+          "taxExempt": "No 7% tax (uncheck to charge it)",
           "description": "Description",
           "subtotal": "Subtotal",
           "tax": "Tax"
@@ -3256,6 +3277,10 @@
       "extraDefault": "Additional charge",
       "total": "Total monthly",
       "perMonth": "month",
+      "dueToday": "Today you pay your first month: {{amount}}.",
+      "nextCharge": "Next automatic charge of {{amount}}: {{date}}. Then monthly on that date.",
+      "deadline": "Please complete this payment by {{date}}.",
+      "overdue": "This payment was due by {{date}}. Complete it now to keep your service.",
       "firstCharge": "First charge: {{date}}. Then monthly on that date.",
       "firstChargeNow": "The first charge happens when you save your card; then monthly.",
       "contractPending": "Your service contract is pending signature. You don't need to sign it now to activate payment.",
@@ -3272,6 +3297,7 @@
         "kicker": "All set",
         "title": "Card saved",
         "body": "Your autopay of {{amount}} per month is active. The first charge will be on {{date}}.",
+        "bodyActive": "Your autopay of {{amount}} per month is active. Thank you for your payment.",
         "bodyNow": "Your autopay of {{amount}} per month is active. The first charge happens today.",
         "portal": "Go to my portal"
       },

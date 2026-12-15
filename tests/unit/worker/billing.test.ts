@@ -50,7 +50,7 @@ describe.each([
     label: "membership setup dispatch",
     path: MEMBERSHIP_SETUP_DISPATCH_PATH,
     trigger: triggerMembershipSetupDispatch,
-    body: { ok: true, scheduledSent: 1, remindersSent: 2, closed: 0, failed: 0 },
+    body: { ok: true, scheduledSent: 1, remindersSent: 2, closed: 0, failed: 0, overdueAlerts: 0 },
   },
 ])("$label", ({ label, path, trigger, body }) => {
   it("posts to its internal endpoint with the shared secret and logs the response", async () => {

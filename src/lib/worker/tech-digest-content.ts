@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { formatCustomerName } from "@/lib/customers/format";
-import { formatDateTimeLabel } from "@/lib/worker/format";
+import { formatDateLabel } from "@/lib/worker/format";
 import { asRecord, readDate } from "@/lib/worker/payload";
 
 /** Líneas de los digests de técnicos (mismos textos que el antiguo scripts/cron-worker.cjs). */
@@ -38,10 +38,10 @@ export const DIGEST_ITEM_SELECT = {
 export type DigestItem = Prisma.TechDigestItemGetPayload<{ select: typeof DIGEST_ITEM_SELECT }>;
 
 const PENDING_ADDRESS = "Direccion pendiente";
-const PENDING_TIME = "hora pendiente";
+const PENDING_TIME = "fecha pendiente";
 
 export function buildRouteLine(job: RouteJob): string {
-  const timeLabel = formatDateTimeLabel(job.scheduledDate);
+  const timeLabel = formatDateLabel(job.scheduledDate);
   return `${timeLabel} - ${formatCustomerName(job.customer)} - ${job.property.address}`;
 }
 
@@ -51,8 +51,8 @@ export function buildChangeLine(item: DigestItem): string {
   const payload = asRecord(item.payload);
   const fromDate = readDate(payload, "fromScheduledDate");
   const toDate = readDate(payload, "toScheduledDate") ?? item.job.scheduledDate;
-  const from = fromDate ? formatDateTimeLabel(fromDate) : null;
-  const to = formatDateTimeLabel(toDate);
+  const from = fromDate ? formatDateLabel(fromDate) : null;
+  const to = formatDateLabel(toDate);
 
   switch (item.changeType) {
     case "ROUTE_ASSIGNED":

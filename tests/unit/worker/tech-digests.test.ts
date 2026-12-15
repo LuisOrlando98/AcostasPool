@@ -139,7 +139,7 @@ describe("sendDailyPlan", () => {
         subject: "Ruta diaria confirmada - Carlos Diaz - 09/17/2026",
       })
     );
-    expect(mailInput.text).toContain("1. Sep 17, 2026, 09:00 AM - Ana Perez - 123 Palm Ave");
+    expect(mailInput.text).toContain("1. Sep 17, 2026 - Ana Perez - 123 Palm Ave");
     expect(db.techDigest.update).toHaveBeenCalledWith({
       where: { id: DIGEST_ID },
       data: { status: "SENT", sentAt: NOW },
@@ -240,7 +240,7 @@ describe("sendChangeDigest", () => {
     expect(mailInput.template).toBe("TECH_CHANGE_DIGEST");
     expect(mailInput.subject).toBe("Actualizacion de ruta - Carlos Diaz - 09/17/2026");
     expect(mailInput.text).toContain(
-      "1. Trabajo asignado: Ana Perez - 77 Ocean Dr (Sep 17, 2026, 11:30 AM)"
+      "1. Trabajo asignado: Ana Perez - 77 Ocean Dr (Sep 17, 2026)"
     );
     expect(mailInput.metadata).toEqual({ window: "MIDDAY" });
     expect(summary).toEqual({ sent: 1, failed: 0, skipped: 0 });

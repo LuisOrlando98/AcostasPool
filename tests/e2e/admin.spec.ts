@@ -34,6 +34,11 @@ const CUSTOMER_CREATED_URL = /feedback=customer-created/;
 const CUSTOMER_FORM_FIELDS = {
   firstName: 'input[name="nombre"]',
   lastName: 'input[name="apellidos"]',
+  email: 'input[name="email"]',
+  addressLine1: 'input[name="direccionLinea1"]',
+  city: 'input[name="ciudad"]',
+  state: 'input[name="estadoProvincia"]',
+  postalCode: 'input[name="codigoPostal"]',
 } as const;
 const INVOICE_CUSTOMER_SELECT = 'select[name="customerId"]';
 const INVOICE_LINE = {
@@ -123,6 +128,12 @@ test.describe("admin write flows", () => {
     await expect(form).toBeVisible();
     await form.locator(CUSTOMER_FORM_FIELDS.firstName).fill(firstName);
     await form.locator(CUSTOMER_FORM_FIELDS.lastName).fill(lastName);
+    // Minimo obligatorio para crear un cliente: nombre, correo y direccion completa.
+    await form.locator(CUSTOMER_FORM_FIELDS.email).fill(`e2e-smoke-${suffix}@example.com`);
+    await form.locator(CUSTOMER_FORM_FIELDS.addressLine1).fill("123 Test St");
+    await form.locator(CUSTOMER_FORM_FIELDS.city).fill("Miami");
+    await form.locator(CUSTOMER_FORM_FIELDS.state).fill("FL");
+    await form.locator(CUSTOMER_FORM_FIELDS.postalCode).fill("33101");
     await form.getByRole("button", { name: ACTIONS.createCustomer }).click();
 
     await page.waitForURL(CUSTOMER_CREATED_URL);

@@ -53,22 +53,16 @@ const priorityTone: Record<string, "danger" | "info"> = {
   NORMAL: "info",
 };
 
+// Solo la fecha: los trabajos se agendan por día, sin hora programada.
 const formatDateTime = (value: string, locale: string) =>
   formatInBusinessTimeZone(value, locale, {
     dateStyle: "medium",
-    timeStyle: "short",
   });
 
 const formatDayLabel = (value: Date, locale: string) =>
   formatInBusinessTimeZone(value, locale, { weekday: "short" })
     .replace(".", "")
     .toUpperCase();
-
-const formatTime = (value: string, locale: string) =>
-  formatInBusinessTimeZone(value, locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 
 const toDateInput = (value: Date) => formatBusinessDateInput(value);
 
@@ -651,13 +645,7 @@ const UpcomingCalendarSection = ({
                           href={`/admin/routes/${row.id}`}
                           className="ui-link-card group block p-3"
                         >
-                          <div className="flex items-center justify-between">
-                            <span
-                              className="app-chip px-2 py-0.5 text-[10px] font-semibold"
-                              data-tone="info"
-                            >
-                              {formatTime(row.scheduledDate, locale)}
-                            </span>
+                          <div className="flex items-center justify-end">
                             <span
                               className="app-chip px-2 py-0.5 text-[10px] font-semibold"
                               data-tone={priorityTone[row.priority] ?? "info"}

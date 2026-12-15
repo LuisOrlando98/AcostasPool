@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import { sortRouteDay } from "@/lib/jobs/route-order";
 import AppShell from "@/components/layout/AppShell";
 import StatCard from "@/components/ui/StatCard";
 import TechRoutePlannerButton from "@/components/tech/TechRoutePlannerButton";
@@ -9,7 +10,7 @@ import {
   formatJobTitle,
   getPropertyIndicator,
 } from "@/lib/customers/format";
-import { getRequestLocale, getTranslations } from "@/i18n/server";
+import { getTranslations } from "@/i18n/server";
 import { geocodeProperties } from "@/lib/routing/geo";
 import { BUSINESS_TIMEZONE, toDateKey } from "@/lib/jobs/capacity";
 import {
@@ -50,7 +51,6 @@ function PhoneIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
 export default async function TechPage() {
   const session = await requireRole("TECH");
   const t = await getTranslations();
-  const locale = await getRequestLocale();
 
   const technician = await prisma.technician.findUnique({
     where: { userId: session.sub },
@@ -79,11 +79,12 @@ export default async function TechPage() {
       technicianId: technician.id,
       scheduledDate: { gte: startOfDay },
     },
-    orderBy: { scheduledDate: "asc" },
+    orderBy: [{ scheduledDate: "asc" }, { sortOrder: "asc" }],
     take: 120,
     select: {
       id: true,
       scheduledDate: true,
+      sortOrder: true,
       status: true,
       type: true,
       priority: true,
@@ -122,6 +123,10 @@ export default async function TechPage() {
       jobsByDay.set(key, [job]);
     }
   }
+  // Mismo orden que organizó el admin: la posición guardada de cada parada.
+  for (const [key, dayJobs] of jobsByDay) {
+    jobsByDay.set(key, sortRouteDay(dayJobs));
+  }
 
   const todaysJobs = jobsByDay.get(todayKey) ?? [];
   const activeDayJobs = todaysJobs;
@@ -146,9 +151,6 @@ export default async function TechPage() {
     CHEM_BALANCE: t("jobs.service.chemBalance"),
     EQUIPMENT_CHECK: t("jobs.service.equipmentCheck"),
   };
-
-  const toMinutes = (from: Date, to: Date) =>
-    Math.max(1, Math.round((to.getTime() - from.getTime()) / 60000));
 
   const coordinatesByPropertyId = await geocodeProperties(
     routeJobs.map((job) => job.property)
@@ -215,11 +217,6 @@ export default async function TechPage() {
                     {nextJob.priority === "URGENT"
                       ? t("jobs.priority.urgent")
                       : t("jobs.priority.normal")}
-                  </span>
-                  <span className="app-chip px-2 py-1 text-xs" data-tone="success">
-                    {nextJob.scheduledDate.toLocaleTimeString(locale, {
-                      timeZone: BUSINESS_TIMEZONE,
-                    })}
                   </span>
                 </div>
               </div>
@@ -342,9 +339,6 @@ export default async function TechPage() {
             <ol className="space-y-3">
               {routeJobs.map((job, index) => {
                 const previous = routeJobs[index - 1] ?? null;
-                const awayMinutes = Math.round(
-                  (job.scheduledDate.getTime() - now.getTime()) / 60000
-                );
                 const tripMetric =
                   previous == null
                     ? null
@@ -354,18 +348,12 @@ export default async function TechPage() {
                           job.property.address
                         )
                       ) ?? null;
-                const tripMinutes = previous
-                  ? tripMetric?.durationMinutes ??
-                    toMinutes(previous.scheduledDate, job.scheduledDate)
-                  : 1;
+                // Sin hora programada: solo se muestra el trayecto real entre
+                // paradas cuando hay un cálculo de recorrido, nunca una hora inventada.
                 const timingLabel =
-                  index === 0
-                    ? awayMinutes <= 1
-                      ? t("tech.home.route.now")
-                      : t("tech.home.route.away", { count: awayMinutes })
-                    : t("tech.home.route.trip", {
-                        count: tripMinutes,
-                      });
+                  previous && tripMetric
+                    ? t("tech.home.route.trip", { count: tripMetric.durationMinutes })
+                    : null;
                 const tripSourceLabel =
                   index === 0 || !tripMetric
                     ? null
@@ -389,7 +377,9 @@ export default async function TechPage() {
                       <span className="absolute left-[3px] top-4 h-[calc(100%+0.8rem)] border-l border-dashed border-slate-300" />
                     ) : null}
 
-                    <p className="text-xs font-semibold text-slate-500">{timingLabel}</p>
+                    {timingLabel ? (
+                      <p className="text-xs font-semibold text-slate-500">{timingLabel}</p>
+                    ) : null}
                     {tripSourceLabel ? (
                       <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                         {tripSourceLabel}
@@ -417,11 +407,6 @@ export default async function TechPage() {
                             {job.priority === "URGENT"
                               ? t("jobs.priority.urgent")
                               : t("jobs.priority.normal")}
-                          </span>
-                          <span className="app-chip px-2 py-1 text-xs" data-tone="success">
-                            {job.scheduledDate.toLocaleTimeString(locale, {
-                              timeZone: BUSINESS_TIMEZONE,
-                            })}
                           </span>
                         </div>
                       </div>
