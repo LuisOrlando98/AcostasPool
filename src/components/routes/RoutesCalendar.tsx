@@ -207,6 +207,10 @@ type RoutesCalendarProps = {
   customers: Customer[];
   serviceTiers: ServiceTier[];
   monthKey: string;
+  /** "week" muestra (y el servidor carga) solo la semana de `weekKey`. */
+  view?: "month" | "week";
+  /** Domingo (yyyy-MM-dd, ET) de la semana mostrada en vista semanal. */
+  weekKey?: string;
   nextMonthJobsCount: number;
 };
 
@@ -386,6 +390,8 @@ export default function RoutesCalendar({
   customers,
   serviceTiers,
   monthKey,
+  view = "month",
+  weekKey,
   nextMonthJobsCount,
 }: RoutesCalendarProps) {
   const { t, locale } = useI18n();
@@ -530,9 +536,9 @@ export default function RoutesCalendar({
     return () => window.clearTimeout(timeout);
   }, [mobileDeleteConfirmId]);
 
-  // El estado local se reinicia al cambiar de mes o cuando el servidor trae datos
-  // nuevos: el padre monta el componente con `key={monthKey:dataVersion}`
-  // (ver src/app/admin/routes/page.tsx).
+  // El estado local se reinicia al cambiar de periodo (mes o semana) o cuando el
+  // servidor trae datos nuevos: el padre monta el componente con
+  // `key={view:periodo:dataVersion}` (ver src/app/admin/routes/page.tsx).
 
   if (selectedJobId && !jobsState.some((job) => job.id === selectedJobId)) {
     setSelectedJobId(null);
@@ -555,10 +561,23 @@ export default function RoutesCalendar({
     .plus({ days: 6 - (monthEndDt.weekday % 7) })
     .endOf("day");
 
+  // Vista semanal: el grid son los 7 días de la semana de `weekKey`.
+  const isWeekView = view === "week";
+  const parsedWeekStart = weekKey
+    ? DateTime.fromFormat(weekKey, "yyyy-MM-dd", { zone: BUSINESS_TIMEZONE })
+    : null;
+  const viewedWeekStart = parsedWeekStart?.isValid
+    ? parsedWeekStart.startOf("day")
+    : businessNow.minus({ days: businessNow.weekday % 7 }).startOf("day");
+  const gridStart = isWeekView ? viewedWeekStart : calendarStart;
+  const gridEnd = isWeekView
+    ? viewedWeekStart.plus({ days: 6 }).endOf("day")
+    : calendarEnd;
+
   const calendarDays: Date[] = [];
   for (
-    let cursor = calendarStart;
-    cursor.toMillis() <= calendarEnd.toMillis();
+    let cursor = gridStart;
+    cursor.toMillis() <= gridEnd.toMillis();
     cursor = cursor.plus({ days: 1 })
   ) {
     calendarDays.push(cursor.toUTC().toJSDate());
@@ -624,18 +643,81 @@ export default function RoutesCalendar({
     monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1);
   const nextMonthJobsLabel = t("admin.routes.labels.nextMonthJobs");
 
-  const moveMonth = (offset: number) => {
-    const nextMonth = viewedMonth.plus({ months: offset }).startOf("month").toUTC().toJSDate();
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("month", toMonthKey(nextMonth));
+  const weekLabel = (() => {
+    const startLabel = viewedWeekStart
+      .toUTC()
+      .toJSDate()
+      .toLocaleDateString(locale, {
+        day: "numeric",
+        month: "short",
+        timeZone: BUSINESS_TIMEZONE,
+      });
+    const endLabel = viewedWeekStart
+      .plus({ days: 6 })
+      .toUTC()
+      .toJSDate()
+      .toLocaleDateString(locale, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: BUSINESS_TIMEZONE,
+      });
+    return `${startLabel} – ${endLabel}`;
+  })();
+  const headerLabel = isWeekView ? weekLabel : monthLabel;
+
+  const navigate = (params: URLSearchParams) => {
     router.push(`${pathname}?${params.toString()}`);
   };
-  const currentMonthKey = businessNow.toFormat("yyyy-MM");
-  const isCurrentMonthViewed = viewedMonthKey === currentMonthKey;
-  const goToCurrentMonth = () => {
+  const currentWeekStartKey = businessNow
+    .minus({ days: businessNow.weekday % 7 })
+    .toFormat("yyyy-MM-dd");
+  const movePeriod = (offset: number) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("month", currentMonthKey);
-    router.push(`${pathname}?${params.toString()}`);
+    if (isWeekView) {
+      params.set("view", "week");
+      params.set("week", viewedWeekStart.plus({ days: offset * 7 }).toFormat("yyyy-MM-dd"));
+    } else {
+      const nextMonth = viewedMonth.plus({ months: offset }).startOf("month").toUTC().toJSDate();
+      params.set("view", "month");
+      params.set("month", toMonthKey(nextMonth));
+    }
+    navigate(params);
+  };
+  const currentMonthKey = businessNow.toFormat("yyyy-MM");
+  const isCurrentPeriodViewed = isWeekView
+    ? viewedWeekStart.toFormat("yyyy-MM-dd") === currentWeekStartKey
+    : viewedMonthKey === currentMonthKey;
+  const goToCurrentPeriod = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (isWeekView) {
+      params.set("view", "week");
+      params.set("week", currentWeekStartKey);
+    } else {
+      params.set("view", "month");
+      params.set("month", currentMonthKey);
+    }
+    navigate(params);
+  };
+  const switchView = (target: "month" | "week") => {
+    if ((target === "week") === isWeekView) {
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("view", target);
+    if (target === "week") {
+      // Del mes actual se salta a la semana actual; de otro mes, a su primera semana.
+      const anchor =
+        viewedMonthKey === currentMonthKey
+          ? businessNow
+          : viewedMonth.startOf("month");
+      params.set("week", anchor.minus({ days: anchor.weekday % 7 }).toFormat("yyyy-MM-dd"));
+      params.delete("month");
+    } else {
+      params.set("month", isWeekView ? viewedWeekStart.toFormat("yyyy-MM") : viewedMonthKey);
+      params.delete("week");
+    }
+    navigate(params);
   };
 
   const summary = {
@@ -1587,10 +1669,18 @@ export default function RoutesCalendar({
             <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1 sm:gap-1.5 sm:rounded-2xl sm:p-1.5">
               <button
                 type="button"
-                onClick={() => moveMonth(-1)}
+                onClick={() => movePeriod(-1)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-800 sm:h-9 sm:w-9"
-                aria-label={t("admin.routes.calendar.previousMonth")}
-                title={t("admin.routes.calendar.previousMonth")}
+                aria-label={t(
+                  isWeekView
+                    ? "admin.routes.calendar.previousWeek"
+                    : "admin.routes.calendar.previousMonth"
+                )}
+                title={t(
+                  isWeekView
+                    ? "admin.routes.calendar.previousWeek"
+                    : "admin.routes.calendar.previousMonth"
+                )}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1607,14 +1697,22 @@ export default function RoutesCalendar({
                 </svg>
               </button>
               <h2 className="min-w-0 px-1 text-[clamp(1rem,4.3vw,1.45rem)] font-semibold leading-none text-slate-900 sm:px-2 sm:text-[clamp(1.35rem,4.4vw,2.1rem)]">
-                {monthLabel}
+                {headerLabel}
               </h2>
               <button
                 type="button"
-                onClick={() => moveMonth(1)}
+                onClick={() => movePeriod(1)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-800 sm:h-9 sm:w-9"
-                aria-label={t("admin.routes.calendar.nextMonth")}
-                title={t("admin.routes.calendar.nextMonth")}
+                aria-label={t(
+                  isWeekView
+                    ? "admin.routes.calendar.nextWeek"
+                    : "admin.routes.calendar.nextMonth"
+                )}
+                title={t(
+                  isWeekView
+                    ? "admin.routes.calendar.nextWeek"
+                    : "admin.routes.calendar.nextMonth"
+                )}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1632,12 +1730,46 @@ export default function RoutesCalendar({
               </button>
               <button
                 type="button"
-                onClick={goToCurrentMonth}
-                disabled={isCurrentMonthViewed}
+                onClick={goToCurrentPeriod}
+                disabled={isCurrentPeriodViewed}
                 className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 transition hover:border-slate-300 hover:text-slate-700 disabled:cursor-default disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 sm:h-9 sm:px-3 sm:tracking-[0.14em]"
               >
-                {t("admin.routes.actions.currentMonth")}
+                {t(
+                  isWeekView
+                    ? "admin.routes.actions.currentWeek"
+                    : "admin.routes.actions.currentMonth"
+                )}
               </button>
+              <div
+                role="group"
+                aria-label={t("admin.routes.calendar.viewToggle")}
+                className="ml-1 inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white p-0.5 sm:h-9"
+              >
+                <button
+                  type="button"
+                  onClick={() => switchView("week")}
+                  aria-pressed={isWeekView}
+                  className={`inline-flex h-full items-center rounded-md px-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition sm:px-3 ${
+                    isWeekView
+                      ? "bg-sky-100 text-sky-700"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {t("admin.routes.calendar.weekView")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchView("month")}
+                  aria-pressed={!isWeekView}
+                  className={`inline-flex h-full items-center rounded-md px-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition sm:px-3 ${
+                    isWeekView
+                      ? "text-slate-500 hover:text-slate-700"
+                      : "bg-sky-100 text-sky-700"
+                  }`}
+                >
+                  {t("admin.routes.calendar.monthView")}
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1806,7 +1938,8 @@ export default function RoutesCalendar({
             <div className="mt-2 grid grid-cols-7 gap-1">
               {calendarDays.map((day) => {
                 const key = toDateKey(day);
-                const isCurrentMonth = toMonthKey(day) === viewedMonthKey;
+                // En vista semanal los 7 días están en rango aunque crucen de mes.
+                const isCurrentMonth = isWeekView || toMonthKey(day) === viewedMonthKey;
                 const jobsForDay = sortJobsForDay(jobsByDate.get(key) ?? []);
                 const jobsCount = jobsForDay.length;
                 const isToday = key === todayKey;
@@ -1884,7 +2017,8 @@ export default function RoutesCalendar({
           {(() => {
             return calendarDays.map((day) => {
               const key = toDateKey(day);
-              const isCurrentMonth = toMonthKey(day) === viewedMonthKey;
+              // En vista semanal los 7 días están en rango aunque crucen de mes.
+              const isCurrentMonth = isWeekView || toMonthKey(day) === viewedMonthKey;
               const isPastDay = day < startOfToday;
               const jobsForDay = sortJobsForDay(jobsByDate.get(key) ?? []);
               const fillPct = Math.round((jobsForDay.length / dayCapacity) * 100);

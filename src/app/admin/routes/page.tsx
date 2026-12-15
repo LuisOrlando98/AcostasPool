@@ -34,6 +34,16 @@ function resolveMonthStart(rawMonth?: string) {
   return DateTime.now().setZone(BUSINESS_TIMEZONE).startOf("month").toUTC().toJSDate();
 }
 
+/** Domingo (ET) de la semana del parámetro `week`; sin parámetro, la semana actual. */
+function resolveWeekStart(raw?: string) {
+  const parsed =
+    raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)
+      ? DateTime.fromFormat(raw, "yyyy-MM-dd", { zone: BUSINESS_TIMEZONE })
+      : null;
+  const anchor = parsed?.isValid ? parsed : DateTime.now().setZone(BUSINESS_TIMEZONE);
+  return anchor.minus({ days: anchor.weekday % 7 }).startOf("day");
+}
+
 type RoutesPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -44,8 +54,22 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   const resolvedSearchParams = await Promise.resolve(searchParams);
   const monthRaw = resolvedSearchParams?.month;
   const monthParam = Array.isArray(monthRaw) ? monthRaw[0] : monthRaw;
+  const viewRaw = resolvedSearchParams?.view;
+  const viewParam = Array.isArray(viewRaw) ? viewRaw[0] : viewRaw;
+  const weekRaw = resolvedSearchParams?.week;
+  const weekParam = Array.isArray(weekRaw) ? weekRaw[0] : weekRaw;
 
-  const monthStart = resolveMonthStart(monthParam);
+  // Vista por defecto: la semana actual (carga ligera). `?view=month` muestra
+  // el mes completo; un enlace antiguo con solo `?month=` sigue siendo mensual.
+  const view: "month" | "week" =
+    viewParam === "month" || (viewParam !== "week" && monthParam) ? "month" : "week";
+  const weekStartEt = resolveWeekStart(weekParam);
+  const weekKey = weekStartEt.toFormat("yyyy-MM-dd");
+
+  const monthStart =
+    view === "week"
+      ? weekStartEt.startOf("month").toUTC().toJSDate()
+      : resolveMonthStart(monthParam);
   const monthKey = toMonthKey(monthStart);
   const monthStartEt = DateTime.fromJSDate(monthStart)
     .setZone(BUSINESS_TIMEZONE)
@@ -55,16 +79,15 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   const nextMonthEndEt = nextMonthStartEt.endOf("month");
   const startOffset = monthStartEt.weekday % 7;
   const endOffset = 6 - (monthEndEt.weekday % 7);
-  const calendarStart = monthStartEt
-    .minus({ days: startOffset })
-    .startOf("day")
-    .toUTC()
-    .toJSDate();
-  const calendarEnd = monthEndEt
-    .plus({ days: endOffset })
-    .endOf("day")
-    .toUTC()
-    .toJSDate();
+  // En vista semanal solo se carga esa semana (domingo a sábado ET).
+  const calendarStart =
+    view === "week"
+      ? weekStartEt.toUTC().toJSDate()
+      : monthStartEt.minus({ days: startOffset }).startOf("day").toUTC().toJSDate();
+  const calendarEnd =
+    view === "week"
+      ? weekStartEt.plus({ days: 6 }).endOf("day").toUTC().toJSDate()
+      : monthEndEt.plus({ days: endOffset }).endOf("day").toUTC().toJSDate();
   const nextMonthStart = nextMonthStartEt.toUTC().toJSDate();
   const nextMonthEnd = nextMonthEndEt.toUTC().toJSDate();
 
@@ -432,13 +455,15 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
     >
       <div className="space-y-4">
         <RoutesCalendar
-          key={`${monthKey}:${dataVersion}`}
+          key={`${view}:${view === "week" ? weekKey : monthKey}:${dataVersion}`}
           jobs={jobsData}
           planOccurrences={planOccurrencesData}
           technicians={techniciansData}
           customers={customersData}
           serviceTiers={serviceTiersData}
           monthKey={monthKey}
+          view={view}
+          weekKey={weekKey}
           nextMonthJobsCount={nextMonthJobsCount}
         />
       </div>

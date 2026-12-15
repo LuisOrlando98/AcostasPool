@@ -1026,6 +1026,7 @@
         "addJob": "Add another job",
         "assignTechnician": "Assign technician",
         "currentMonth": "Current month",
+        "currentWeek": "This week",
         "editCalendar": "Edit calendar"
       },
       "labels": {
@@ -1096,7 +1097,12 @@
       },
       "calendar": {
         "previousMonth": "Previous month",
-        "nextMonth": "Next month"
+        "nextMonth": "Next month",
+        "previousWeek": "Previous week",
+        "nextWeek": "Next week",
+        "viewToggle": "Calendar view",
+        "weekView": "Week",
+        "monthView": "Month"
       }
     },
     "technicians": {
