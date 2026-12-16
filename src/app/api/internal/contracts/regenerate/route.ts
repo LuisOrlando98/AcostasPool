@@ -6,6 +6,7 @@ import {
   buildSnapshotFields,
   customerLocale,
   loadCustomerForContract,
+  pickReusableClientSignature,
   renderAndStoreContractPdf,
   startOfCurrentPeriodMonth,
 } from "@/lib/contracts/service";
@@ -32,20 +33,26 @@ export async function POST(request: Request) {
   });
 
   const latestByCustomer = new Map<string, ServiceContract>();
+  const contractsByCustomer = new Map<string, ServiceContract[]>();
   for (const contract of allContracts) {
     if (!latestByCustomer.has(contract.customerId)) {
       latestByCustomer.set(contract.customerId, contract);
     }
+    const list = contractsByCustomer.get(contract.customerId) ?? [];
+    list.push(contract);
+    contractsByCustomer.set(contract.customerId, list);
   }
 
   let regeneratedCount = 0;
   let skippedCount = 0;
 
   for (const [customerId, latest] of latestByCustomer) {
-    if (
-      latest.status !== "SIGNED" ||
-      latest.periodMonth.getTime() === currentPeriod.getTime()
-    ) {
+    // El cliente firma una sola vez: vale su firma mas reciente aunque el
+    // ultimo contrato sea un borrador o uno enviado que quedo sin firmar.
+    const signature = pickReusableClientSignature(
+      contractsByCustomer.get(customerId) ?? []
+    );
+    if (!signature || latest.periodMonth.getTime() >= currentPeriod.getTime()) {
       skippedCount += 1;
       continue;
     }
@@ -67,10 +74,7 @@ export async function POST(request: Request) {
         status: "SIGNED",
         periodMonth: currentPeriod,
         companySignatureUrl,
-        clientSignatureUrl: latest.clientSignatureUrl,
-        clientSignedAt: latest.clientSignedAt,
-        clientSignedVia: latest.clientSignedVia,
-        clientSignedByUserId: latest.clientSignedByUserId,
+        ...signature,
         ...snapshot,
       },
     });

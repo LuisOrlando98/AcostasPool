@@ -62,6 +62,9 @@ const libMocks = vi.hoisted(() => ({
   renderAndStoreContractPdf: vi.fn(),
   startOfCurrentPeriodMonth: vi.fn(() => new Date("2026-09-01T00:00:00.000Z")),
   storeSignatureDataUrl: vi.fn(async () => "/uploads/sign.png"),
+  findReusableClientSignature: vi.fn(
+    async (): Promise<Record<string, unknown> | null> => null
+  ),
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: dbMock }));
@@ -123,6 +126,7 @@ vi.mock("@/lib/contracts/service", () => ({
   renderAndStoreContractPdf: libMocks.renderAndStoreContractPdf,
   startOfCurrentPeriodMonth: libMocks.startOfCurrentPeriodMonth,
   storeSignatureDataUrl: libMocks.storeSignatureDataUrl,
+  findReusableClientSignature: libMocks.findReusableClientSignature,
 }));
 vi.mock("@/lib/payments/cancel", () => ({
   cancelMembership: libMocks.cancelMembership,
@@ -1038,6 +1042,68 @@ describe("generateServiceContract", () => {
     // Assert
     expect(dbMock.serviceContract.create).toHaveBeenCalled();
     expect(dbMock.serviceContract.update).not.toHaveBeenCalled();
+  });
+
+  it("reutiliza la firma que el cliente ya dio y no la vuelve a pedir", async () => {
+    // Arrange
+    const signedAt = new Date("2026-08-10T15:00:00.000Z");
+    libMocks.loadCustomerForContract.mockResolvedValue({
+      id: CUSTOMER_ID,
+      idiomaPreferencia: "ES",
+    });
+    libMocks.findReusableClientSignature.mockResolvedValueOnce({
+      clientSignatureUrl: "/uploads/old-sign.png",
+      clientSignedAt: signedAt,
+      clientSignedVia: "PORTAL",
+      clientSignedByUserId: "user_1",
+      clientSignedIp: null,
+      clientSignedUserAgent: null,
+    });
+    dbMock.serviceContract.findFirst.mockResolvedValue({
+      id: "contract_1",
+      status: "SIGNED",
+      periodMonth: new Date("2026-08-01T00:00:00.000Z"),
+    });
+    dbMock.serviceContract.create.mockResolvedValue({ id: "contract_2" });
+    libMocks.renderAndStoreContractPdf.mockResolvedValue("/uploads/c.pdf");
+
+    // Act
+    const url = await redirectOf(
+      generateServiceContract(formOf({ customerId: CUSTOMER_ID }))
+    );
+
+    // Assert
+    expect(url).toBe(`${CUSTOMER_PATH}?feedback=contract-generated-signed`);
+    expect(dbMock.serviceContract.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        status: "SIGNED",
+        clientSignatureUrl: "/uploads/old-sign.png",
+        clientSignedAt: signedAt,
+        clientSignedVia: "PORTAL",
+      }),
+    });
+  });
+
+  it("sin firma previa el contrato nace como borrador", async () => {
+    // Arrange
+    libMocks.loadCustomerForContract.mockResolvedValue({
+      id: CUSTOMER_ID,
+      idiomaPreferencia: "ES",
+    });
+    dbMock.serviceContract.findFirst.mockResolvedValue(null);
+    dbMock.serviceContract.create.mockResolvedValue({ id: "contract_2" });
+    libMocks.renderAndStoreContractPdf.mockResolvedValue("/uploads/c.pdf");
+
+    // Act
+    const url = await redirectOf(
+      generateServiceContract(formOf({ customerId: CUSTOMER_ID }))
+    );
+
+    // Assert
+    expect(url).toBe(`${CUSTOMER_PATH}?feedback=contract-generated`);
+    const data = dbMock.serviceContract.create.mock.calls[0][0].data;
+    expect(data.status).toBe("DRAFT");
+    expect(data.clientSignatureUrl).toBeUndefined();
   });
 
   it("lleva el mensaje del fallo a la URL cuando el PDF no se genera", async () => {

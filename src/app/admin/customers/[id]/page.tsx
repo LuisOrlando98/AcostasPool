@@ -93,6 +93,7 @@ const FEEDBACK_MESSAGE_KEYS: Record<string, string> = {
   "customer-saved": "admin.customers.feedback.saved",
   "customer-financials-saved": "admin.customers.feedback.financialsSaved",
   "contract-generated": "admin.customers.feedback.contractGenerated",
+  "contract-generated-signed": "admin.customers.feedback.contractGeneratedSigned",
   "contract-signed": "admin.customers.feedback.contractSigned",
   "property-created": "admin.customers.feedback.propertyCreated",
   "property-saved": "admin.customers.feedback.propertySaved",

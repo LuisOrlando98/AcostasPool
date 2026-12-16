@@ -1498,6 +1498,7 @@
         "planCreated": "Recurring plan created successfully.",
         "financialsSaved": "Financial information saved.",
         "contractGenerated": "Contract generated successfully.",
+        "contractGeneratedSigned": "Contract generated with the signature the customer already gave. No need to ask again.",
         "contractSent": "Contract sent to the customer.",
         "contractSigned": "Contract signed successfully.",
         "contractGenerateFailed": "Could not generate the contract: {{error}}",

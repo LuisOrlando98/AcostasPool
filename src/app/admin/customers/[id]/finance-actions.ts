@@ -33,6 +33,7 @@ import { sendContractReadyEmail } from "@/lib/contracts/notify";
 import {
   buildSnapshotFields,
   customerLocale,
+  findReusableClientSignature,
   loadCustomerForContract,
   renderAndStoreContractPdf,
   startOfCurrentPeriodMonth,
@@ -124,6 +125,9 @@ export async function updateCustomerFinancials(
  * Una vez enviado o firmado es un documento entregado, así que una nueva
  * generación abre una fila nueva en lugar de mutarlo.
  *
+ * El cliente firma una sola vez: si ya firmó un contrato anterior, el nuevo
+ * nace firmado con esa misma firma y no hay que volver a pedírsela.
+ *
  * El `findFirst` usa el mismo orden que la ficha (periodMonth desc, createdAt
  * desc): sin ese orden podría actualizar en silencio un borrador antiguo
  * distinto del que se ve en pantalla.
@@ -161,10 +165,15 @@ export async function generateServiceContract(formData: FormData): Promise<void>
         ? mostRecentContract
         : null;
 
+    const carriedSignature = await findReusableClientSignature(customerId);
+    const signatureFields = carriedSignature
+      ? { status: "SIGNED", ...carriedSignature }
+      : {};
+
     const contract = existingDraft
       ? await prisma.serviceContract.update({
           where: { id: existingDraft.id },
-          data: { locale, companySignatureUrl, ...snapshot },
+          data: { locale, companySignatureUrl, ...snapshot, ...signatureFields },
         })
       : await prisma.serviceContract.create({
           data: {
@@ -174,11 +183,15 @@ export async function generateServiceContract(formData: FormData): Promise<void>
             periodMonth,
             companySignatureUrl,
             ...snapshot,
+            ...signatureFields,
           },
         });
 
     await renderAndStoreContractPdf(contract);
-    redirectPath = customerDetailFeedbackPath(customerId, "contract-generated");
+    redirectPath = customerDetailFeedbackPath(
+      customerId,
+      carriedSignature ? "contract-generated-signed" : "contract-generated"
+    );
   } catch (error) {
     console.error("service-contract: failed to generate contract", customerId, error);
     redirectPath = customerDetailErrorPath(
@@ -344,22 +357,26 @@ export async function sendServiceStartAction(
   if (contractId) {
     const contract = await prisma.serviceContract.findUnique({
       where: { id: contractId },
-      select: { customerId: true },
+      select: { customerId: true, status: true },
     });
     if (!contract || contract.customerId !== customerId) {
       return translatedError(failure(CUSTOMER_DETAIL_INLINE_ERRORS.sendFailed));
     }
-    await prisma.serviceContract.update({
-      where: { id: contractId },
-      data: { status: "SENT", sentAt: new Date() },
-    });
-    await createNotification({
-      customerId,
-      recipientRole: "CUSTOMER",
-      eventType: "CONTRACT_READY_TO_SIGN",
-      severity: "INFO",
-      payload: { contractId },
-    });
+    // Un contrato ya firmado no vuelve a "pendiente de firma" ni se le pide
+    // otra vez la firma al cliente.
+    if (contract.status !== "SIGNED") {
+      await prisma.serviceContract.update({
+        where: { id: contractId },
+        data: { status: "SENT", sentAt: new Date() },
+      });
+      await createNotification({
+        customerId,
+        recipientRole: "CUSTOMER",
+        eventType: "CONTRACT_READY_TO_SIGN",
+        severity: "INFO",
+        payload: { contractId },
+      });
+    }
   }
 
   // El correo ya llega traducido y con el detalle del fallo SMTP.

@@ -26,6 +26,84 @@ export function startOfCurrentPeriodMonth(): Date {
   return DateTime.now().setZone(BUSINESS_TIMEZONE).startOf("month").toUTC().toJSDate();
 }
 
+const SIGNED_CONTRACT_STATUS = "SIGNED";
+
+/** Datos de la firma del cliente que se copian a un contrato nuevo. */
+export type CarriedClientSignature = {
+  clientSignatureUrl: string;
+  clientSignedAt: Date | null;
+  clientSignedVia: string | null;
+  clientSignedByUserId: string | null;
+  clientSignedIp: string | null;
+  clientSignedUserAgent: string | null;
+};
+
+type SignatureSource = {
+  status: string;
+  clientSignatureUrl: string | null;
+  clientSignedAt: Date | null;
+  clientSignedVia: string | null;
+  clientSignedByUserId: string | null;
+  clientSignedIp: string | null;
+  clientSignedUserAgent: string | null;
+};
+
+/**
+ * El cliente firma una sola vez: de sus contratos, devuelve la firma mas
+ * reciente que este realmente firmada, o null si nunca ha firmado.
+ */
+export function pickReusableClientSignature(
+  contracts: readonly SignatureSource[]
+): CarriedClientSignature | null {
+  let best: SignatureSource | null = null;
+  for (const contract of contracts) {
+    if (contract.status !== SIGNED_CONTRACT_STATUS || !contract.clientSignatureUrl) {
+      continue;
+    }
+    const bestTime = best?.clientSignedAt?.getTime() ?? -1;
+    const time = contract.clientSignedAt?.getTime() ?? 0;
+    if (!best || time > bestTime) {
+      best = contract;
+    }
+  }
+  if (!best || !best.clientSignatureUrl) {
+    return null;
+  }
+  return {
+    clientSignatureUrl: best.clientSignatureUrl,
+    clientSignedAt: best.clientSignedAt,
+    clientSignedVia: best.clientSignedVia,
+    clientSignedByUserId: best.clientSignedByUserId,
+    clientSignedIp: best.clientSignedIp,
+    clientSignedUserAgent: best.clientSignedUserAgent,
+  };
+}
+
+/** Busca en la base la firma reutilizable del cliente (ver arriba). */
+export async function findReusableClientSignature(
+  customerId: string
+): Promise<CarriedClientSignature | null> {
+  const signed = await prisma.serviceContract.findMany({
+    where: {
+      customerId,
+      status: SIGNED_CONTRACT_STATUS,
+      clientSignatureUrl: { not: null },
+    },
+    orderBy: { clientSignedAt: "desc" },
+    take: 5,
+    select: {
+      status: true,
+      clientSignatureUrl: true,
+      clientSignedAt: true,
+      clientSignedVia: true,
+      clientSignedByUserId: true,
+      clientSignedIp: true,
+      clientSignedUserAgent: true,
+    },
+  });
+  return pickReusableClientSignature(signed);
+}
+
 export function customerLocale(idiomaPreferencia: string): ServiceContractLocale {
   return idiomaPreferencia === "ES" ? "es" : "en";
 }

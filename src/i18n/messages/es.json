@@ -1498,6 +1498,7 @@
         "planCreated": "Plan recurrente creado correctamente.",
         "financialsSaved": "Informacion financiera guardada.",
         "contractGenerated": "Contrato generado correctamente.",
+        "contractGeneratedSigned": "Contrato generado con la firma que el cliente ya habia dado. No hay que pedirsela de nuevo.",
         "contractSent": "Contrato enviado al cliente.",
         "contractSigned": "Contrato firmado correctamente.",
         "contractGenerateFailed": "No se pudo generar el contrato: {{error}}",
