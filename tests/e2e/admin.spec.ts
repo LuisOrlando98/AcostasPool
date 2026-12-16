@@ -128,13 +128,15 @@ test.describe("admin write flows", () => {
     await expect(form).toBeVisible();
     await form.locator(CUSTOMER_FORM_FIELDS.firstName).fill(firstName);
     await form.locator(CUSTOMER_FORM_FIELDS.lastName).fill(lastName);
-    // Minimo obligatorio para crear un cliente: nombre, correo y direccion completa.
+    // Solo el nombre es obligatorio; se rellena el resto para probar el alta completa.
     await form.locator(CUSTOMER_FORM_FIELDS.email).fill(`e2e-smoke-${suffix}@example.com`);
     await form.locator(CUSTOMER_FORM_FIELDS.addressLine1).fill("123 Test St");
     await form.locator(CUSTOMER_FORM_FIELDS.city).fill("Miami");
     await form.locator(CUSTOMER_FORM_FIELDS.state).fill("FL");
     await form.locator(CUSTOMER_FORM_FIELDS.postalCode).fill("33101");
+    // Primer clic: muestra el resumen. Segundo clic: confirma y crea.
     await form.getByRole("button", { name: ACTIONS.createCustomer }).click();
+    await form.getByRole("button", { name: ACTIONS.confirmCreateCustomer }).click();
 
     await page.waitForURL(CUSTOMER_CREATED_URL);
     await expect(page.getByText(FEEDBACK.customerCreated)).toBeVisible();

@@ -1419,7 +1419,33 @@
       },
       "new": {
         "kicker": "Nuevo cliente",
-        "requiredHint": "Obligatorio para crear un cliente: nombre, correo y direccion completa.",
+        "requiredHint": "Solo el nombre es obligatorio. Antes de crear veras un resumen para confirmar.",
+        "review": {
+          "title": "¿Seguro que quieres crear este cliente?",
+          "subtitle": "Revisa que todo este bien antes de crearlo.",
+          "warningsTitle": "Ten en cuenta:",
+          "empty": "Sin indicar",
+          "name": "Nombre completo",
+          "yes": "Si",
+          "no": "No",
+          "address": "Direccion",
+          "weekend": "Citas en fin de semana",
+          "property": "Propiedad",
+          "propertyYes": "Se creara con esta misma direccion",
+          "propertyNo": "No se creara ninguna por ahora",
+          "invite": "Invitacion al portal",
+          "inviteYes": "Se enviara al correo",
+          "inviteNo": "No se enviara",
+          "back": "Volver a editar",
+          "confirm": "Si, crear cliente",
+          "warnings": {
+            "noEmail": "No tiene correo: no se le podran enviar facturas ni avisos por correo.",
+            "inviteWithoutEmail": "Marcaste enviar invitacion, pero sin correo no se puede enviar.",
+            "noAddress": "No tiene direccion: no se creara su propiedad y habra que agregarla despues.",
+            "partialAddress": "La direccion esta incompleta: completa direccion, ciudad, estado y codigo postal, o dejala vacia.",
+            "noPhone": "No tiene telefono."
+          }
+        },
         "title": "Perfil del cliente",
         "sections": {
           "personal": {
@@ -1449,13 +1475,12 @@
         },
         "actions": {
           "create": "Crear cliente",
+          "review": "Revisar y crear cliente",
           "creating": "Creando..."
         },
         "errors": {
           "nameRequired": "El nombre es obligatorio.",
-          "emailRequired": "El correo es obligatorio para crear un cliente.",
           "emailInvalid": "El correo no es valido. Revisa que este bien escrito.",
-          "addressRequired": "La direccion es obligatoria: completa direccion, ciudad, estado y codigo postal.",
           "invalidPhone": "El telefono no es valido. Verifica que tenga 10 digitos (o 11 si empieza con 1).",
           "invalidPhoneSecondary": "El telefono secundario no es valido. Verifica que tenga 10 digitos (o 11 si empieza con 1).",
           "emailInUse": "Ese correo ya esta en uso por otra cuenta.",

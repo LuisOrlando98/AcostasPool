@@ -1419,7 +1419,33 @@
       },
       "new": {
         "kicker": "New customer",
-        "requiredHint": "Required to create a customer: name, email and full address.",
+        "requiredHint": "Only the name is required. You will see a summary to confirm before creating.",
+        "review": {
+          "title": "Are you sure you want to create this customer?",
+          "subtitle": "Check that everything looks right before creating it.",
+          "warningsTitle": "Keep in mind:",
+          "empty": "Not provided",
+          "name": "Full name",
+          "yes": "Yes",
+          "no": "No",
+          "address": "Address",
+          "weekend": "Weekend bookings",
+          "property": "Property",
+          "propertyYes": "Will be created with this same address",
+          "propertyNo": "None will be created for now",
+          "invite": "Portal invitation",
+          "inviteYes": "Will be sent to the email",
+          "inviteNo": "Will not be sent",
+          "back": "Back to edit",
+          "confirm": "Yes, create customer",
+          "warnings": {
+            "noEmail": "No email: invoices and notices cannot be emailed to this customer.",
+            "inviteWithoutEmail": "You chose to send an invitation, but it cannot be sent without an email.",
+            "noAddress": "No address: the property will not be created and must be added later.",
+            "partialAddress": "The address is incomplete: fill in address, city, state and ZIP code, or leave it empty.",
+            "noPhone": "No phone number."
+          }
+        },
         "title": "Customer profile",
         "sections": {
           "personal": {
@@ -1449,13 +1475,12 @@
         },
         "actions": {
           "create": "Create customer",
+          "review": "Review and create customer",
           "creating": "Creating..."
         },
         "errors": {
           "nameRequired": "First name is required.",
-          "emailRequired": "Email is required to create a customer.",
           "emailInvalid": "The email is not valid. Check that it is typed correctly.",
-          "addressRequired": "The address is required: fill in address, city, state and ZIP code.",
           "invalidPhone": "That phone number isn't valid. Check that it has 10 digits (or 11 starting with 1).",
           "invalidPhoneSecondary": "That secondary phone number isn't valid. Check that it has 10 digits (or 11 starting with 1).",
           "emailInUse": "That email is already in use by another account.",

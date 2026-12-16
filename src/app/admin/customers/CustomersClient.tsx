@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CustomersOverview from "@/components/customers/CustomersOverview";
 import AppModal from "@/components/ui/AppModal";
@@ -78,6 +78,56 @@ type CustomersClientProps = {
   ) => Promise<{ error: string | null }>;
 };
 
+/** Datos del formulario tal como se muestran en el resumen de confirmacion. */
+type CustomerReview = {
+  name: string;
+  email: string;
+  phone: string;
+  phoneSecondary: string;
+  language: string;
+  accountStatus: string;
+  customerType: string;
+  address: string;
+  hasFullAddress: boolean;
+  createsProperty: boolean;
+  sendInvite: boolean;
+  allowWeekendBooking: boolean;
+  notes: string;
+};
+
+const readField = (formData: FormData, name: string) =>
+  String(formData.get(name) ?? "").trim();
+
+const buildCustomerReview = (formData: FormData): CustomerReview => {
+  const line1 = readField(formData, "direccionLinea1");
+  const line2 = readField(formData, "direccionLinea2");
+  const city = readField(formData, "ciudad");
+  const state = readField(formData, "estadoProvincia");
+  const postalCode = readField(formData, "codigoPostal");
+  const hasFullAddress = Boolean(line1 && city && state && postalCode);
+  const address = [line1, line2, city, [state, postalCode].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    name: [readField(formData, "nombre"), readField(formData, "apellidos")]
+      .filter(Boolean)
+      .join(" "),
+    email: readField(formData, "email"),
+    phone: readField(formData, "telefono"),
+    phoneSecondary: readField(formData, "telefonoSecundario"),
+    language: readField(formData, "idiomaPreferencia") || "EN",
+    accountStatus: readField(formData, "estadoCuenta") || "ACTIVE",
+    customerType: readField(formData, "tipoCliente") || "RESIDENTIAL",
+    address,
+    hasFullAddress,
+    createsProperty:
+      formData.get("propiedadMismaDireccion") === "on" && hasFullAddress,
+    sendInvite: Boolean(formData.get("enviarInvitacion")),
+    allowWeekendBooking: formData.get("allowWeekendBooking") === "on",
+    notes: readField(formData, "notas"),
+  };
+};
+
 const MODAL_LAYER_CLASS = "overflow-y-auto p-3 sm:p-6";
 const CREATE_MODAL_Z_INDEX_CLASS = "z-[1300]";
 const CREATE_MODAL_CARD_CLASS = "max-w-6xl border border-slate-200 bg-white shadow-2xl";
@@ -97,8 +147,17 @@ export default function CustomersClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
+  // Resumen de confirmacion: null mientras se edita el formulario.
+  const [review, setReview] = useState<CustomerReview | null>(null);
   const [createCustomerState, createCustomerAction] = useActionState(
-    createCustomer,
+    async (prevState: { error: string | null }, formData: FormData) => {
+      try {
+        return await createCustomer(prevState, formData);
+      } finally {
+        // Con error o al terminar, se vuelve al formulario.
+        setReview(null);
+      }
+    },
     { error: null }
   );
   const [bulkInviteState, setBulkInviteState] = useState<BulkInviteState | null>(
@@ -113,6 +172,26 @@ export default function CustomersClient({
   const isBulkInviting =
     bulkInviteState?.phase === "loading" || bulkInviteState?.phase === "sending";
   const showInviteAllInactive = filters.portal === "INACTIVE";
+
+  const openCreateModal = () => {
+    setReview(null);
+    setOpen(true);
+  };
+
+  const closeCreateModal = () => {
+    setReview(null);
+    setOpen(false);
+  };
+
+  // Primer envio: en vez de crear, muestra el resumen. El segundo envio
+  // (ya confirmando) sigue su curso normal hacia el servidor.
+  const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (review) {
+      return;
+    }
+    event.preventDefault();
+    setReview(buildCustomerReview(new FormData(event.currentTarget)));
+  };
 
   const closeBulkInviteModal = () => {
     if (isBulkInviting) {
@@ -266,10 +345,72 @@ export default function CustomersClient({
     }
   };
 
+  const reviewRows: { label: string; value: string; wide?: boolean }[] = review
+    ? [
+        { label: t("admin.customers.new.review.name"), value: review.name },
+        { label: t("common.labels.email"), value: review.email },
+        { label: t("common.labels.phone"), value: review.phone },
+        { label: t("common.labels.phoneSecondary"), value: review.phoneSecondary },
+        { label: t("common.labels.language"), value: review.language },
+        {
+          label: t("admin.customers.new.fields.status"),
+          value:
+            review.accountStatus === "INACTIVE"
+              ? t("common.status.inactive")
+              : t("common.status.active"),
+        },
+        {
+          label: t("admin.customers.new.fields.type"),
+          value:
+            review.customerType === "COMMERCIAL"
+              ? t("admin.customers.types.commercial")
+              : t("admin.customers.types.residential"),
+        },
+        {
+          label: t("admin.customers.new.review.weekend"),
+          value: review.allowWeekendBooking
+            ? t("admin.customers.new.review.yes")
+            : t("admin.customers.new.review.no"),
+        },
+        {
+          label: t("admin.customers.new.review.address"),
+          value: review.address,
+          wide: true,
+        },
+        {
+          label: t("admin.customers.new.review.property"),
+          value: review.createsProperty
+            ? t("admin.customers.new.review.propertyYes")
+            : t("admin.customers.new.review.propertyNo"),
+        },
+        {
+          label: t("admin.customers.new.review.invite"),
+          value:
+            review.sendInvite && review.email
+              ? t("admin.customers.new.review.inviteYes")
+              : t("admin.customers.new.review.inviteNo"),
+        },
+        { label: t("common.labels.notes"), value: review.notes, wide: true },
+      ]
+    : [];
+  const reviewWarnings: string[] = review
+    ? [
+        !review.email ? t("admin.customers.new.review.warnings.noEmail") : "",
+        review.sendInvite && !review.email
+          ? t("admin.customers.new.review.warnings.inviteWithoutEmail")
+          : "",
+        !review.address ? t("admin.customers.new.review.warnings.noAddress") : "",
+        review.address && !review.hasFullAddress
+          ? t("admin.customers.new.review.warnings.partialAddress")
+          : "",
+        !review.phone ? t("admin.customers.new.review.warnings.noPhone") : "",
+      ].filter(Boolean)
+    : [];
+
   const modal = (
     <AppModal
       open={open}
-      onClose={() => setOpen(false)}
+      onClose={closeCreateModal}
       titleId={createTitleId}
       zIndexClass={CREATE_MODAL_Z_INDEX_CLASS}
       layerClassName={MODAL_LAYER_CLASS}
@@ -287,7 +428,7 @@ export default function CustomersClient({
           </div>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={closeCreateModal}
             className="app-modal-close"
             aria-label={t("common.actions.close")}
             title={t("common.actions.close")}
@@ -309,10 +450,13 @@ export default function CustomersClient({
         </div>
         <form
           action={createCustomerAction}
+          onSubmit={handleCreateSubmit}
           className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]"
         >
           <input type="hidden" name="returnTo" value={returnTo} />
-          <p className="text-xs text-slate-500 lg:col-span-2">
+          <p
+            className={`text-xs text-slate-500 lg:col-span-2 ${review ? "hidden" : ""}`}
+          >
             {t("admin.customers.new.requiredHint")}
           </p>
           {createCustomerState.error ? (
@@ -323,7 +467,63 @@ export default function CustomersClient({
               {createCustomerState.error}
             </div>
           ) : null}
-          <div className="space-y-6">
+          {review ? (
+            <div className="space-y-4 lg:col-span-2">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  {t("admin.customers.new.review.title")}
+                </h3>
+                <p className="text-sm text-slate-500">
+                  {t("admin.customers.new.review.subtitle")}
+                </p>
+              </div>
+              {reviewWarnings.length > 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <p className="font-semibold">
+                    {t("admin.customers.new.review.warningsTitle")}
+                  </p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {reviewWarnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <dl className="grid gap-x-6 gap-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+                {reviewRows.map((row) => (
+                  <div key={row.label} className={row.wide ? "sm:col-span-2" : ""}>
+                    <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      {row.label}
+                    </dt>
+                    <dd
+                      className={`mt-1 break-words text-sm ${
+                        row.value
+                          ? "font-medium text-slate-900"
+                          : "italic text-amber-700"
+                      }`}
+                    >
+                      {row.value || t("admin.customers.new.review.empty")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setReview(null)}
+                  className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300"
+                >
+                  {t("admin.customers.new.review.back")}
+                </button>
+                <FormSubmitButton
+                  idleLabel={t("admin.customers.new.review.confirm")}
+                  pendingLabel={t("admin.customers.new.actions.creating")}
+                  successLabel={t("common.feedback.created")}
+                />
+              </div>
+            </div>
+          ) : null}
+          <div className={review ? "hidden" : "space-y-6"}>
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <h3 className="text-sm font-semibold text-slate-800">
                 {t("admin.customers.new.sections.personal.title")}
@@ -364,7 +564,6 @@ export default function CustomersClient({
                     type="email"
                     className="app-input mt-2 w-full px-4 py-3 text-sm"
                     placeholder={t("admin.customers.new.placeholders.email")}
-                    required
                   />
                 </div>
                 <div>
@@ -457,7 +656,7 @@ export default function CustomersClient({
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div className={review ? "hidden" : "space-y-6"}>
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <h3 className="text-sm font-semibold text-slate-800">
                 {t("address.sectionTitle")}
@@ -466,7 +665,7 @@ export default function CustomersClient({
                 {t("address.sectionSubtitle")}
               </p>
               <div className="mt-4">
-                <AddressAutocomplete required />
+                <AddressAutocomplete />
               </div>
               <label className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-xs text-sky-800">
                 <input
@@ -510,12 +709,14 @@ export default function CustomersClient({
             </p>
           </div>
 
-          <FormSubmitButton
-            idleLabel={t("admin.customers.new.actions.create")}
-            pendingLabel={t("admin.customers.new.actions.creating")}
-            successLabel={t("common.feedback.created")}
-            className="w-full lg:col-span-2"
-          />
+          {review ? null : (
+            <button
+              type="submit"
+              className="app-button-primary inline-flex w-full items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold lg:col-span-2"
+            >
+              {t("admin.customers.new.actions.review")}
+            </button>
+          )}
         </form>
       </div>
     </AppModal>
@@ -677,7 +878,7 @@ export default function CustomersClient({
         summary={summary}
         pagination={pagination}
         filters={filters}
-        onCreate={() => setOpen(true)}
+        onCreate={openCreateModal}
         showInviteAllInactive={showInviteAllInactive}
         isBulkInviting={isBulkInviting}
         onInviteAllInactive={sendBulkInvites}

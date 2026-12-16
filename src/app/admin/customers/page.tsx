@@ -79,15 +79,10 @@ async function createCustomer(
   if (!nombre) {
     return { error: t("admin.customers.new.errors.nameRequired") };
   }
-  // Minimo para crear un cliente: nombre, correo y direccion completa.
-  if (!email) {
-    return { error: t("admin.customers.new.errors.emailRequired") };
-  }
-  if (!CUSTOMER_EMAIL_PATTERN.test(email)) {
+  // Solo el nombre es obligatorio. El correo, si se escribe, debe tener
+  // formato valido; lo que falte se avisa en el resumen de confirmacion.
+  if (email && !CUSTOMER_EMAIL_PATTERN.test(email)) {
     return { error: t("admin.customers.new.errors.emailInvalid") };
-  }
-  if (!direccionLinea1 || !ciudad || !estadoProvincia || !codigoPostal) {
-    return { error: t("admin.customers.new.errors.addressRequired") };
   }
   if (telefonoRaw && !telefono) {
     return { error: t("admin.customers.new.errors.invalidPhone") };

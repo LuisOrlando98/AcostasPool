@@ -42,7 +42,8 @@ export const HEADINGS = {
 
 export const ACTIONS = {
   newCustomer: /New customer|Nuevo cliente/i,
-  createCustomer: /Create customer|Crear cliente/i,
+  createCustomer: /Review and create customer|Revisar y crear cliente/i,
+  confirmCreateCustomer: /Yes, create customer|Si, crear cliente/i,
   newInvoice: /New invoice|Nueva factura/i,
   createInvoice: /Create invoice|Crear factura/i,
 } as const;
