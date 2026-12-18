@@ -166,7 +166,8 @@
       "serviceAgreement": "Acuerdo de servicio",
       "helpCenter": "Ayuda",
       "requests": "Solicitudes",
-      "accounting": "Contabilidad"
+      "accounting": "Contabilidad",
+      "info": "Informacion"
     },
     "tech": {
       "route": "Mi ruta",
@@ -303,7 +304,8 @@
         "INVOICE_SENT": "Avisa cuando se envie una factura nueva a este cliente.",
         "PAYMENT_RECEIVED": "Avisa cuando se reciba un pago (Stripe o registrado manualmente).",
         "MEMBERSHIP_PAYMENT_FAILED": "Avisa cuando falle el cobro automatico de la membresia de un cliente.",
-        "MEMBERSHIP_SETUP_OVERDUE": "Avisa cuando un cliente no paga su membresia dentro de los 7 dias."
+        "MEMBERSHIP_SETUP_OVERDUE": "Avisa cuando un cliente no paga su membresia dentro de los 7 dias.",
+        "SERVICE_NOTICE": "Muestra en tu portal los avisos de nuestro equipo (clima, cambios en tu visita). El correo siempre se envia."
       }
     },
     "group": {
@@ -325,7 +327,9 @@
     },
     "paymentReceived": "Pago recibido",
     "membershipSetupOverdue": "Membresia sin pagar a tiempo",
-    "membershipPaymentFailed": "Cobro automatico fallido"
+    "membershipPaymentFailed": "Cobro automatico fallido",
+    "serviceNotice": "Aviso de AcostasPool",
+    "techNoteLeft": "dejo una nota interna"
   },
   "account": {
     "title": "Mi cuenta",
@@ -682,6 +686,13 @@
         "kicker": "Acceso de desarrollador",
         "title": "Consola de pruebas y auditoría",
         "cta": "Abrir consola de desarrollador"
+      },
+      "techNotes": {
+        "title": "Notas de tecnicos",
+        "pending": "{{count}} por revisar",
+        "viewAll": "Ver todas",
+        "empty": "No hay notas pendientes.",
+        "chip": "Nota del tecnico"
       }
     },
     "routes": {
@@ -1103,6 +1114,34 @@
         "viewToggle": "Vista del calendario",
         "weekView": "Semana",
         "monthView": "Mes"
+      },
+      "dayChange": {
+        "button": "Cambio del dia",
+        "title": "Cambio solo por este dia",
+        "subtitle": "Mueve las visitas seleccionadas a otro tecnico o fecha solo por este dia. Las rutas recurrentes quedan como estan.",
+        "date": "Dia",
+        "jobsTitle": "Visitas de ese dia",
+        "selectAll": "Seleccionar todas",
+        "noJobs": "No hay visitas pendientes este dia.",
+        "technician": "Pasar al tecnico",
+        "keepTechnician": "Mantener el tecnico actual",
+        "targetDate": "Mover a la fecha",
+        "keepDate": "Dejalo vacio para mantener el dia",
+        "notifyTitle": "Avisar a los clientes afectados",
+        "notifyHelper": "Correo + notificacion en su portal. Desmarcalo para hacer el cambio sin avisar.",
+        "subject": "Asunto",
+        "message": "Mensaje",
+        "defaultSubject": "Cambio en su servicio de piscina",
+        "defaultMessage": "Hola {{customer_name}},\n\nDebido al clima tuvimos que ajustar la ruta de hoy. Su servicio de piscina fue reorganizado y nuestro equipo lo atendera lo antes posible.\n\nGracias por su comprension.\nAcostasPool",
+        "apply": "Aplicar a {{count}} visita(s)",
+        "applying": "Aplicando...",
+        "needChange": "Elige un tecnico o una fecha.",
+        "error": "No se pudo aplicar el cambio. Intentalo de nuevo.",
+        "partialError": "{{count}} visita(s) no se pudieron cambiar.",
+        "badge": "Cambio del dia",
+        "techNoteBadge": "Nota del tecnico",
+        "unassigned": "Sin asignar",
+        "summary": "{{count}} seleccionadas"
       }
     },
     "technicians": {
@@ -3300,6 +3339,87 @@
         "invalidDate": "Ingresa una fecha valida.",
         "deleteBlocked": "Esta solicitud ya tiene fotos o una factura asociada y no se puede eliminar."
       }
+    },
+    "info": {
+      "title": "Informacion",
+      "subtitle": "Notas de los tecnicos, alertas de cobertura y avisos a clientes en un solo lugar.",
+      "tabs": {
+        "notes": "Notas de tecnicos",
+        "coverage": "Cobertura",
+        "notices": "Avisos a clientes"
+      },
+      "stats": {
+        "pendingNotes": "Notas por revisar",
+        "pendingNotesHelper": "Dejadas por los tecnicos",
+        "withoutPlan": "Clientes sin plan",
+        "withoutPlanHelper": "Activos, sin servicio recurrente",
+        "withoutTechnician": "Planes sin tecnico",
+        "withoutTechnicianHelper": "Visitas que nadie tiene asignadas",
+        "noticesSent": "Avisos recientes",
+        "noticesSentHelper": "Enviados a clientes"
+      },
+      "notes": {
+        "title": "Notas internas de los tecnicos",
+        "subtitle": "Lo que escribieron los tecnicos al completar una visita. Marca cada una cuando la hayas atendido.",
+        "pendingChip": "Requiere atencion",
+        "reviewedChip": "Atendida",
+        "markReviewed": "Marcar como atendida",
+        "reopen": "Marcar como pendiente",
+        "markAll": "Marcar todas como atendidas",
+        "viewJob": "Ver trabajo",
+        "empty": "No hay notas pendientes. Todo al dia.",
+        "emptyNote": "(nota vacia)",
+        "showReviewed": "Ver notas atendidas ({{count}})",
+        "hideReviewed": "Ocultar notas atendidas"
+      },
+      "coverage": {
+        "withoutPlanTitle": "Clientes sin plan de servicio",
+        "withoutPlanSubtitle": "Clientes activos sin plan recurrente: no se les estan generando visitas.",
+        "withoutPlanEmpty": "Todos los clientes activos tienen plan.",
+        "createPlan": "Abrir cliente",
+        "withoutTechnicianTitle": "Planes sin tecnico",
+        "withoutTechnicianSubtitle": "Planes activos cuyas visitas se crean sin nadie asignado.",
+        "withoutTechnicianEmpty": "Todos los planes activos tienen tecnico.",
+        "assignTechnician": "Asignar tecnico",
+        "nextVisit": "Proxima visita: {{date}}"
+      },
+      "notices": {
+        "recipientsTitle": "Destinatarios",
+        "recipientsSubtitle": "Filtra y selecciona los clientes que recibiran el aviso.",
+        "searchPlaceholder": "Nombre o correo",
+        "filterDate": "Con servicio el dia",
+        "filterDateHelper": "Se muestran los clientes con una visita pendiente ese dia (proximas 3 semanas).",
+        "filterTechnician": "Tecnico",
+        "filterWeekday": "Dia de ruta",
+        "allWeekdays": "Todos los dias",
+        "includeInactive": "Incluir clientes inactivos",
+        "selectAll": "Seleccionar todos ({{count}})",
+        "selectedCount": "{{count}} seleccionados",
+        "clearSelection": "Limpiar",
+        "noRecipients": "Ningun cliente coincide con estos filtros.",
+        "noEmail": "Sin correo (solo portal)",
+        "composeTitle": "Redactar el aviso",
+        "composeSubtitle": "Llega por correo y como notificacion en el portal del cliente.",
+        "subject": "Asunto",
+        "subjectPlaceholder": "Ej. Cambio en su servicio por lluvia",
+        "message": "Mensaje",
+        "messagePlaceholder": "Hola {{customer_name}}, debido a la lluvia vamos a...",
+        "insertName": "+ Nombre del cliente",
+        "preview": "Vista previa",
+        "previewName": "Nombre del cliente",
+        "deliveryHelper": "Los correos salen por lotes durante los proximos minutos.",
+        "send": "Enviar a {{count}} cliente(s)",
+        "confirmTitle": "Enviar este aviso?",
+        "confirmDescription": "{{count}} cliente(s) recibiran un correo y una notificacion en su portal. No se puede deshacer.",
+        "confirmWithoutEmail": "{{count}} de ellos no tienen correo y solo lo veran en el portal.",
+        "sent": "Aviso enviado a {{count}} cliente(s). {{emails}} correo(s) en cola.",
+        "sentWithoutEmail": "{{count}} sin correo (solo portal).",
+        "sendError": "No se pudo enviar el aviso. Intentalo de nuevo.",
+        "historyTitle": "Avisos recientes",
+        "historyEmpty": "Aun no se ha enviado ningun aviso.",
+        "historyRecipients": "{{count}} destinatario(s)",
+        "sourceDayChange": "Cambio del dia"
+      }
     }
   },
   "pay": {
@@ -3383,6 +3503,10 @@
           "status": "Estado",
           "details": "Detalle"
         }
+      },
+      "notices": {
+        "title": "Avisos",
+        "subtitle": "Mensajes de nuestro equipo sobre su servicio."
       }
     },
     "request": {

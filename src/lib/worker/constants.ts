@@ -27,6 +27,8 @@ export const CUSTOMER_NOTIFICATION_EVENTS = [
   "SERVICE_SCHEDULED",
   "SERVICE_RESCHEDULED",
   "JOB_COMPLETED",
+  /** Aviso del equipo (src/lib/notices): no depende de un trabajo ni de una plantilla. */
+  "SERVICE_NOTICE",
 ] as const;
 export type CustomerNotificationEvent = (typeof CUSTOMER_NOTIFICATION_EVENTS)[number];
 

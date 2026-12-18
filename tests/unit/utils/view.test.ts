@@ -44,7 +44,7 @@ describe("getNotificationTitle", () => {
   it("calls the translator for every known title eagerly", () => {
     const spy = vi.fn((key: string) => key);
     getNotificationTitle("plain", spy);
-    expect(spy).toHaveBeenCalledTimes(9);
+    expect(spy).toHaveBeenCalledTimes(10);
   });
 });
 

@@ -21,6 +21,7 @@ import { useI18n } from "@/i18n/client";
 import { useIsHydrated } from "@/lib/ui/use-is-hydrated";
 import RoutesSectionTabs from "@/components/routes/RoutesSectionTabs";
 import AppModal from "@/components/ui/AppModal";
+import DayChangeModal from "@/components/routes/DayChangeModal";
 import {
   applyBusinessTime,
   BUSINESS_TIMEZONE,
@@ -52,6 +53,10 @@ type JobItem = {
   /** Hora real de finalización (ISO); `scheduledDate` solo lleva la hora nominal. */
   completedAt?: string | null;
   filterCleaned?: boolean;
+  /** El técnico dejó una nota interna que ningún admin ha atendido aún. */
+  techNotePending?: boolean;
+  /** Cambio puntual del día: no afecta al plan recurrente. */
+  oneOffChange?: boolean;
   checklist?: { label?: string; completed?: boolean }[] | null;
   photos: { id: string; url: string; takenAt: string }[];
   customer: { id: string; name: string; email?: string | null; phone?: string | null };
@@ -418,6 +423,7 @@ export default function RoutesCalendar({
   const [activeTechJobId, setActiveTechJobId] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [jobModal, setJobModal] = useState<JobModalState | null>(null);
+  const [dayChangeOpen, setDayChangeOpen] = useState(false);
   const [mobileDayKey, setMobileDayKey] = useState<string | null>(null);
   const [mobileDeleteConfirmId, setMobileDeleteConfirmId] = useState<string | null>(null);
   const mounted = useIsHydrated();
@@ -1788,6 +1794,30 @@ export default function RoutesCalendar({
                   </option>
                 ))}
               </select>
+              {!editMode ? (
+                <button
+                  type="button"
+                  onClick={() => setDayChangeOpen(true)}
+                  className="inline-flex h-8 items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-900 transition hover:bg-amber-100 sm:h-10 sm:rounded-xl sm:px-3 sm:text-xs sm:tracking-[0.12em]"
+                  title={t("admin.routes.dayChange.subtitle")}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M7 16a4 4 0 01-.5-7.97A5.5 5.5 0 0117.2 9.1 3.5 3.5 0 0117 16M9 19l-1 2m4-2l-1 2m4-2l-1 2"
+                    />
+                  </svg>
+                  <span>{t("admin.routes.dayChange.button")}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={toggleEditMode}
@@ -2167,8 +2197,13 @@ export default function RoutesCalendar({
                           : job.priority === "URGENT"
                             ? "#f59e0b"
                             : "#38bdf8";
-                    const cardTone =
-                      job.priority === "URGENT"
+                    const techNotePending =
+                      job.entryKind === "job" && Boolean(job.techNotePending);
+                    const oneOffChange =
+                      job.entryKind === "job" && Boolean(job.oneOffChange);
+                    const cardTone = techNotePending
+                      ? "border-amber-400 bg-amber-100 text-amber-950"
+                      : job.priority === "URGENT"
                         ? "border-indigo-200 bg-indigo-50 text-indigo-900"
                         : job.status === "COMPLETED"
                           ? "border-teal-200 bg-teal-50 text-teal-900"
@@ -2288,7 +2323,7 @@ export default function RoutesCalendar({
                           draggingJobId === job.id
                             ? "opacity-50"
                             : "hover:border-sky-200 hover:bg-sky-50/70"
-                        } ${job.status === "COMPLETED" ? "opacity-60" : ""}`}
+                        } ${job.status === "COMPLETED" && !techNotePending ? "opacity-60" : ""}`}
                       >
                         {isDropTarget ? (
                           <span
@@ -2333,6 +2368,20 @@ export default function RoutesCalendar({
                             <div className="text-[11px] text-slate-500">
                               {secondaryLabel}
                             </div>
+                            {techNotePending || oneOffChange ? (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {techNotePending ? (
+                                  <span className="inline-flex items-center rounded-full border border-amber-500 bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-amber-950">
+                                    {t("admin.routes.dayChange.techNoteBadge")}
+                                  </span>
+                                ) : null}
+                                {oneOffChange ? (
+                                  <span className="inline-flex items-center rounded-full border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-violet-800">
+                                    {t("admin.routes.dayChange.badge")}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                           {timeLabel ? (
                             <span
@@ -2591,8 +2640,10 @@ export default function RoutesCalendar({
                           ? "border-rose-200 bg-rose-50/70"
                           : isHighlighted
                             ? "border-sky-200 bg-sky-50/70"
-                            : "border-slate-200 bg-white"
-                      } ${job.status === "COMPLETED" ? "opacity-70" : ""} ${
+                            : job.techNotePending
+                              ? "border-amber-400 bg-amber-100"
+                              : "border-slate-200 bg-white"
+                      } ${job.status === "COMPLETED" && !job.techNotePending ? "opacity-70" : ""} ${
                         editMode ? "cursor-pointer" : ""
                       }`}
                     >
@@ -2632,6 +2683,20 @@ export default function RoutesCalendar({
                         </p>
                         {tierLabel ? (
                           <p className="truncate text-[11px] text-slate-500">{tierLabel}</p>
+                        ) : null}
+                        {job.techNotePending || job.oneOffChange ? (
+                          <p className="mt-1 flex flex-wrap gap-1">
+                            {job.techNotePending ? (
+                              <span className="inline-flex items-center rounded-full border border-amber-500 bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-950">
+                                {t("admin.routes.dayChange.techNoteBadge")}
+                              </span>
+                            ) : null}
+                            {job.oneOffChange ? (
+                              <span className="inline-flex items-center rounded-full border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-800">
+                                {t("admin.routes.dayChange.badge")}
+                              </span>
+                            ) : null}
+                          </p>
                         ) : null}
                         <a
                           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -2800,9 +2865,11 @@ export default function RoutesCalendar({
                             ? "bg-rose-50/70"
                             : isHighlighted
                               ? "bg-sky-50/70"
-                              : "bg-white"
+                              : job.techNotePending
+                                ? "bg-amber-100"
+                                : "bg-white"
                         } hover:bg-slate-50 ${
-                          job.status === "COMPLETED" ? "opacity-60" : ""
+                          job.status === "COMPLETED" && !job.techNotePending ? "opacity-60" : ""
                         } ${editMode ? "cursor-pointer" : ""}`}
                       >
                         <td className={`${cellPadding} align-top`}>
@@ -2818,6 +2885,16 @@ export default function RoutesCalendar({
                               >
                                 {job.customer.name}
                               </span>
+                              {job.techNotePending ? (
+                                <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500 bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-950">
+                                  {t("admin.routes.dayChange.techNoteBadge")}
+                                </span>
+                              ) : null}
+                              {job.oneOffChange ? (
+                                <span className="inline-flex shrink-0 items-center rounded-full border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-800">
+                                  {t("admin.routes.dayChange.badge")}
+                                </span>
+                              ) : null}
                             </div>
                             {contactLine ? (
                               <div
@@ -2951,6 +3028,25 @@ export default function RoutesCalendar({
           )}
         </div>
       </section>
+
+      {dayChangeOpen ? (
+        <DayChangeModal
+          open
+          onClose={() => setDayChangeOpen(false)}
+          initialDate={selectedDate ?? todayKey}
+          jobs={jobsState.map((job) => ({
+            id: job.id,
+            dateKey: toDateKey(new Date(job.scheduledDate)),
+            customerName: job.customer.name,
+            address: job.property.address,
+            technicianId: job.technicianId,
+            technicianName: job.technician?.name ?? null,
+            status: job.status,
+          }))}
+          technicians={technicians.map((tech) => ({ id: tech.id, name: tech.name }))}
+          onApplied={() => router.refresh()}
+        />
+      ) : null}
 
       <AppModal
         open={filtersOpen}

@@ -5,7 +5,11 @@ import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth/guards";
 import { formatCustomerName } from "@/lib/customers/format";
 import { getTranslations } from "@/i18n/server";
+import { cleanJobNote } from "@/lib/jobs/tech-notes";
 import { endOfBusinessDay, startOfBusinessDay } from "@/lib/timezone";
+
+/** Notas de técnicos sin atender que se muestran en el inicio. */
+const DASHBOARD_TECH_NOTES_LIMIT = 5;
 
 export default async function AdminPage() {
   const session = await requireRole("ADMIN");
@@ -22,6 +26,8 @@ export default async function AdminPage() {
     completedWithEvidence,
     invoices,
     customers,
+    pendingTechNotes,
+    pendingTechNotesCount,
   ] =
     await Promise.all([
       prisma.job.findMany({
@@ -35,6 +41,8 @@ export default async function AdminPage() {
           scheduledDate: true,
           status: true,
           type: true,
+          techNoteAt: true,
+          techNoteReviewedAt: true,
           customer: { select: { nombre: true, apellidos: true, email: true } },
           property: { select: { address: true } },
         },
@@ -71,6 +79,21 @@ export default async function AdminPage() {
         },
       }),
       prisma.customer.count(),
+      prisma.job.findMany({
+        where: { techNoteAt: { not: null }, techNoteReviewedAt: null },
+        orderBy: { techNoteAt: "desc" },
+        take: DASHBOARD_TECH_NOTES_LIMIT,
+        select: {
+          id: true,
+          notes: true,
+          techNoteAt: true,
+          customer: { select: { nombre: true, apellidos: true } },
+          technician: { select: { user: { select: { fullName: true } } } },
+        },
+      }),
+      prisma.job.count({
+        where: { techNoteAt: { not: null }, techNoteReviewedAt: null },
+      }),
     ]);
 
   const onDemandJobs = jobsToday.filter((job) => job.type === "ON_DEMAND").length;
@@ -82,6 +105,14 @@ export default async function AdminPage() {
     customerName: formatCustomerName(job.customer),
     customerEmail: job.customer.email ?? null,
     address: job.property.address,
+    hasPendingTechNote: Boolean(job.techNoteAt) && !job.techNoteReviewedAt,
+  }));
+  const serializedTechNotes = pendingTechNotes.map((job) => ({
+    jobId: job.id,
+    customerName: formatCustomerName(job.customer),
+    technicianName: job.technician?.user.fullName ?? null,
+    note: cleanJobNote(job.notes),
+    notedAtIso: (job.techNoteAt ?? today).toISOString(),
   }));
   const serializedInvoices = invoices.map((invoice) => ({
     id: invoice.id,
@@ -121,6 +152,8 @@ export default async function AdminPage() {
       <AdminDashboardClient
         jobs={serializedJobs}
         invoices={serializedInvoices}
+        techNotes={serializedTechNotes}
+        techNotesCount={pendingTechNotesCount}
         stats={{
           jobsToday: jobsToday.length,
           pendingJobs,

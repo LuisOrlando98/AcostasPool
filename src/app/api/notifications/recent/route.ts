@@ -131,6 +131,12 @@ function getNotificationLink(
   const jobId = typeof data.jobId === "string" ? data.jobId : null;
   const invoiceId = typeof data.invoiceId === "string" ? data.invoiceId : null;
 
+  if (jobId && role === "ADMIN" && eventType === "JOB_COMPLETED" && data.hasTechNote === true) {
+    return "/admin/info";
+  }
+  if (eventType === "SERVICE_NOTICE" && role === "CUSTOMER") {
+    return "/client#notices";
+  }
   if (jobId && role === "ADMIN") {
     return `/admin/routes?highlight=${jobId}`;
   }

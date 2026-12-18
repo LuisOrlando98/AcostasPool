@@ -122,6 +122,9 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
         customerNotes: true,
         completedAt: true,
         filterCleaned: true,
+        techNoteAt: true,
+        techNoteReviewedAt: true,
+        oneOffChangeAt: true,
         checklist: true,
         updatedAt: true,
         // El modal de detalle muestra la galeria completa (id, url, takenAt),
@@ -261,6 +264,8 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
     customerNotes: job.customerNotes,
     completedAt: job.completedAt?.toISOString() ?? null,
     filterCleaned: job.filterCleaned,
+    techNotePending: Boolean(job.techNoteAt) && !job.techNoteReviewedAt,
+    oneOffChange: Boolean(job.oneOffChangeAt),
     checklist: Array.isArray(job.checklist)
       ? (job.checklist as Array<{ label?: string; completed?: boolean }>)
       : null,

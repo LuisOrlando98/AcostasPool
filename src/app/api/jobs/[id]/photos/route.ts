@@ -20,6 +20,7 @@ import {
   buildTechJobPhotoFileName,
 } from "@/lib/storage/paths";
 import { BUSINESS_TIMEZONE } from "@/lib/timezone";
+import { isTechAuthoredNote } from "@/lib/jobs/tech-notes";
 import {
   buildCustomerReportText,
   getCustomerReportItems,
@@ -317,8 +318,16 @@ export async function POST(
   if (typeof filterCleanedRaw === "string") {
     updateData.filterCleaned = filterCleanedRaw === "true";
   }
+  // La nota del técnico se marca aparte: `notes` también guarda las notas del
+  // plan y la marca automática, y el formulario llega precargado con ellas.
+  let techNoteAdded = false;
   if (typeof internalNotes === "string" && internalNotes.trim()) {
     updateData.notes = internalNotes.trim();
+    if (session.role === "TECH" && isTechAuthoredNote(internalNotes, job.notes)) {
+      techNoteAdded = true;
+      updateData.techNoteAt = completedAt;
+      updateData.techNoteReviewedAt = null;
+    }
   }
   if (typeof customerNotes === "string" && customerNotes.trim()) {
     updateData.customerNotes = customerNotes.trim();
@@ -381,12 +390,13 @@ export async function POST(
       customerId: job.customerId,
       recipientRole: "ADMIN",
       eventType: "JOB_COMPLETED",
-      severity: "INFO",
+      severity: techNoteAdded ? "WARNING" : "INFO",
       actorUserId: session.sub,
       payload: {
         jobId: job.id,
         technicianName: session.name,
         completedAt: completedAt.toISOString(),
+        ...(techNoteAdded ? { hasTechNote: true } : {}),
       },
     });
   }

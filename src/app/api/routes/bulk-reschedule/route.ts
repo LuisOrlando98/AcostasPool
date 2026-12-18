@@ -199,7 +199,8 @@ async function propagateToRecurringPlans(
     return summary;
   }
   const jobs = await prisma.job.findMany({
-    where: { id: { in: [...appliedIds] }, planId: { not: null } },
+    // Un cambio puntual del día nunca se lleva al plan ni a las semanas futuras.
+    where: { id: { in: [...appliedIds] }, planId: { not: null }, oneOffChangeAt: null },
     select: {
       id: true,
       planId: true,

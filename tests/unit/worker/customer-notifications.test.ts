@@ -41,6 +41,7 @@ const JOB = {
 type NotificationRow = {
   id: string;
   eventType: string;
+  customerId?: string | null;
   payload: Record<string, unknown> | null;
   attempts: number;
   createdAt: Date;
@@ -83,6 +84,11 @@ function createDbMock(queues: Queues = {}) {
       update: vi.fn(async () => ({})),
     },
     job: { findUnique: vi.fn<() => Promise<typeof JOB | null>>().mockResolvedValue(JOB) },
+    customer: {
+      findUnique: vi
+        .fn<() => Promise<typeof JOB.customer | null>>()
+        .mockResolvedValue(JOB.customer),
+    },
   };
 }
 
@@ -92,6 +98,64 @@ beforeEach(() => {
 
 afterAll(() => {
   vi.unstubAllEnvs();
+});
+
+describe("processCustomerNotifications - service notices", () => {
+  it("e-mails a team notice from its payload without needing a job", async () => {
+    const db = createDbMock({
+      queued: [{ id: "n1" }],
+      claimed: [
+        buildClaimed("n1", {
+          eventType: "SERVICE_NOTICE",
+          customerId: CUSTOMER_ID,
+          payload: { subject: "Lluvia hoy", message: "Hola Ana Perez", broadcastId: "b1" },
+        }),
+      ],
+    });
+    const mailer = createMailerStub();
+
+    const summary = await processCustomerNotifications(buildDeps(db, NOW, { mailer }));
+
+    expect(db.job.findUnique).not.toHaveBeenCalled();
+    expect(mailer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "ana@example.com",
+        recipientRole: "CUSTOMER",
+        template: "CUSTOMER_SERVICE_NOTICE",
+        subject: "Lluvia hoy",
+        customerId: CUSTOMER_ID,
+        metadata: {
+          notificationId: "n1",
+          eventType: "SERVICE_NOTICE",
+          broadcastId: "b1",
+          attempt: FIRST_ATTEMPT,
+        },
+      })
+    );
+    const [mailInput] = mailer.mock.calls[0];
+    expect(mailInput.text).toContain("Hola Ana Perez");
+    expect(mailInput.html).toContain("Aviso de servicio");
+    expect(summary.sent).toBe(1);
+  });
+
+  it("fails a notice without content instead of sending an empty e-mail", async () => {
+    const db = createDbMock({
+      queued: [{ id: "n1" }],
+      claimed: [
+        buildClaimed("n1", {
+          eventType: "SERVICE_NOTICE",
+          customerId: CUSTOMER_ID,
+          payload: { subject: "", message: "" },
+        }),
+      ],
+    });
+    const mailer = createMailerStub();
+
+    const summary = await processCustomerNotifications(buildDeps(db, NOW, { mailer }));
+
+    expect(mailer).not.toHaveBeenCalled();
+    expect(summary.failed).toBe(1);
+  });
 });
 
 describe("processCustomerNotifications", () => {
@@ -154,7 +218,9 @@ describe("processCustomerNotifications", () => {
         where: expect.objectContaining({
           channel: "EMAIL",
           recipientRole: "CUSTOMER",
-          eventType: { in: ["SERVICE_SCHEDULED", "SERVICE_RESCHEDULED", "JOB_COMPLETED"] },
+          eventType: {
+            in: ["SERVICE_SCHEDULED", "SERVICE_RESCHEDULED", "JOB_COMPLETED", "SERVICE_NOTICE"],
+          },
           status: "QUEUED",
         }),
       })

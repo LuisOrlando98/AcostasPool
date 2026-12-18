@@ -6,6 +6,7 @@ import AppModal from "@/components/ui/AppModal";
 import StatCard from "@/components/ui/StatCard";
 import { useI18n } from "@/i18n/client";
 import { getJobStatusLabel } from "@/lib/constants";
+import { formatInBusinessTimeZone } from "@/lib/timezone";
 
 type DashboardJob = {
   id: string;
@@ -15,6 +16,16 @@ type DashboardJob = {
   customerName: string;
   customerEmail: string | null;
   address: string;
+  /** El técnico dejó una nota interna que nadie ha atendido todavía. */
+  hasPendingTechNote: boolean;
+};
+
+type DashboardTechNote = {
+  jobId: string;
+  customerName: string;
+  technicianName: string | null;
+  note: string;
+  notedAtIso: string;
 };
 
 type DashboardInvoice = {
@@ -37,6 +48,10 @@ type DashboardStats = {
 type AdminDashboardClientProps = {
   jobs: DashboardJob[];
   invoices: DashboardInvoice[];
+  /** Notas de técnicos sin atender más recientes. */
+  techNotes: DashboardTechNote[];
+  /** Total de notas sin atender (puede superar las mostradas). */
+  techNotesCount: number;
   stats: DashboardStats;
 };
 
@@ -74,9 +89,11 @@ function getInvoiceHref(invoice: DashboardInvoice) {
 export default function AdminDashboardClient({
   jobs,
   invoices,
+  techNotes,
+  techNotesCount,
   stats,
 }: AdminDashboardClientProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const filtersTitleId = useId();
   const searchInputId = useId();
   const [routeFilter, setRouteFilter] = useState<RouteFilter>("ALL");
@@ -274,9 +291,11 @@ export default function AdminDashboardClient({
               filteredJobs.map((job, index) => (
                 <article
                   key={job.id}
-                  className={`px-4 py-3 transition hover:bg-slate-50 sm:px-5 ${
-                    index === 0 ? "" : "border-t border-slate-100"
-                  }`}
+                  className={`px-4 py-3 transition sm:px-5 ${
+                    job.hasPendingTechNote
+                      ? "border-l-4 border-l-amber-400 bg-amber-50 hover:bg-amber-100/70"
+                      : "hover:bg-slate-50"
+                  } ${index === 0 ? "" : "border-t border-slate-100"}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
                     <div className="min-w-0 space-y-1.5">
@@ -296,6 +315,15 @@ export default function AdminDashboardClient({
                             ? t("jobs.type.onDemand")
                             : t("jobs.type.routine")}
                         </span>
+                        {job.hasPendingTechNote ? (
+                          <Link
+                            href="/admin/info"
+                            className="app-chip px-2.5 py-1 text-[11px] font-semibold"
+                            data-tone="warning"
+                          >
+                            {t("admin.dashboard.techNotes.chip")}
+                          </Link>
+                        ) : null}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -436,6 +464,73 @@ export default function AdminDashboardClient({
                         </p>
                       </div>
                     </div>
+                  </Link>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div
+            className={`app-card p-4 shadow-contrast sm:p-6 ${
+              techNotesCount > 0 ? "border-amber-300" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {t("admin.dashboard.techNotes.title")}
+                </h2>
+                {techNotesCount > 0 ? (
+                  <span className="app-chip px-2.5 py-1 text-[11px] font-semibold" data-tone="warning">
+                    {t("admin.dashboard.techNotes.pending", { count: techNotesCount })}
+                  </span>
+                ) : null}
+              </div>
+              <Link
+                href="/admin/info"
+                className="app-button-ghost px-3 py-1.5 text-xs font-semibold"
+              >
+                {t("admin.dashboard.techNotes.viewAll")}
+              </Link>
+            </div>
+            <div className="mt-4 space-y-3 text-sm">
+              {techNotes.length === 0 ? (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                  {t("admin.dashboard.techNotes.empty")}
+                </p>
+              ) : (
+                techNotes.map((note) => (
+                  <Link
+                    key={note.jobId}
+                    href="/admin/info"
+                    className="block rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 transition hover:bg-amber-100/70"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 truncate font-semibold text-slate-900">
+                        {note.customerName}
+                      </p>
+                      <p className="shrink-0 text-[11px] text-slate-500">
+                        {formatInBusinessTimeZone(new Date(note.notedAtIso), locale, {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}
+                      </p>
+                    </div>
+                    <p
+                      className="mt-1 overflow-hidden break-words text-sm text-slate-700"
+                      style={{
+                        display: "-webkit-box",
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: "vertical",
+                      }}
+                    >
+                      {note.note}
+                    </p>
+                    {note.technicianName ? (
+                      <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                        {note.technicianName}
+                      </p>
+                    ) : null}
                   </Link>
                 ))
               )}

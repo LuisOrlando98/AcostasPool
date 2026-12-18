@@ -83,6 +83,7 @@ export function getNotificationTitle(eventType: string, t: TranslateFn) {
     PAYMENT_RECEIVED: t("notifications.paymentReceived"),
     MEMBERSHIP_PAYMENT_FAILED: t("notifications.membershipPaymentFailed"),
     MEMBERSHIP_SETUP_OVERDUE: t("notifications.membershipSetupOverdue"),
+    SERVICE_NOTICE: t("notifications.serviceNotice"),
   };
   return titleMap[eventType] ?? eventType.replaceAll("_", " ");
 }
@@ -114,10 +115,15 @@ export function getNotificationDetail(
   const reviewRequired = asBoolean(payload.reviewRequired);
   const partial = asBoolean(payload.partial);
 
+  if (item.eventType === "SERVICE_NOTICE") {
+    return asString(payload.subject) ?? createdAt ?? "";
+  }
+
   if (item.eventType === "JOB_COMPLETED") {
     const parts = [
       technicianName ?? t("notifications.source.team"),
       completedAt ?? createdAt,
+      asBoolean(payload.hasTechNote) ? t("notifications.techNoteLeft") : null,
     ].filter(Boolean);
     return parts.join(" - ");
   }
@@ -213,6 +219,10 @@ export function getNotificationSource(
     item.payload && typeof item.payload === "object"
       ? (item.payload as Record<string, unknown>)
       : {};
+
+  if (item.eventType === "SERVICE_NOTICE") {
+    return t("notifications.source.team");
+  }
 
   const explicitName =
     item.customerName ??

@@ -34,7 +34,10 @@ export type MailConfig = {
 export type MailRecipientRole = "ADMIN" | "TECH" | "CUSTOMER" | "USER";
 
 /** Identifies the content that was sent; stored in EmailLog.metadata.template. */
-export type MailTemplateKey = EmailTemplateId | "PUBLIC_INTEGRATION_RESPONSE";
+export type MailTemplateKey =
+  | EmailTemplateId
+  | "PUBLIC_INTEGRATION_RESPONSE"
+  | "CUSTOMER_SERVICE_NOTICE";
 
 export type MailAttachment = {
   filename: string;

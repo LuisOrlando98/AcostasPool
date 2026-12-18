@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatCustomerName } from "@/lib/customers/format";
+import { AUTO_GENERATED_JOB_MARKER } from "@/lib/jobs/materialize-marker";
 import { addPlanFrequency } from "@/lib/jobs/scheduling";
 import { createNotification } from "@/lib/notifications/create";
 import {
@@ -22,8 +23,7 @@ import {
 
 const MINUTES_PER_HOUR = 60;
 
-/** Marca que el worker cron añade a las notas de los trabajos generados desde un plan. */
-export const AUTO_GENERATED_JOB_MARKER = "[Auto generated recurring job]";
+export { AUTO_GENERATED_JOB_MARKER };
 
 /** Estados de trabajo que todavía representan una visita pendiente de realizar. */
 export const UPCOMING_JOB_STATUSES = ["SCHEDULED", "PENDING", "ON_THE_WAY"] as const;

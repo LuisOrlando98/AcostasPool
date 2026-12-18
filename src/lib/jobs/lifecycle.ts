@@ -61,6 +61,12 @@ type ApplyJobLifecycleUpdateInput = {
   data: Prisma.JobUpdateInput;
   actorUserId?: string | null;
   preloaded?: JobLifecycleSnapshot | null;
+  /**
+   * false: no se crean las notificaciones automáticas al cliente (ROUTE_UPDATED,
+   * SERVICE_RESCHEDULED). Lo usa el cambio puntual del día, que envía su propio
+   * aviso personalizado y no debe duplicar correos. Por defecto, true.
+   */
+  notifyCustomer?: boolean;
 };
 
 type JobChanges = {
@@ -79,6 +85,7 @@ type LifecycleContext = {
   customerName: string;
   address: string;
   actorUserId: string | null;
+  notifyCustomer: boolean;
 };
 
 type PreviousTechnician = { id: string; userId: string };
@@ -288,7 +295,7 @@ async function createLifecycleNotifications(
 ): Promise<DeferredNotification[]> {
   const previousTechnician = await findPreviousTechnician(context);
   const specs = [
-    ...buildCustomerNotificationSpecs(context),
+    ...(context.notifyCustomer ? buildCustomerNotificationSpecs(context) : []),
     ...buildTechNotificationSpecs(context, previousTechnician),
   ];
   let created: DeferredNotification[] = [];
@@ -366,7 +373,7 @@ async function logLifecycleAudit(context: LifecycleContext) {
 
 async function runLifecycleTransaction(
   tx: Prisma.TransactionClient,
-  { jobId, data, actorUserId, preloaded }: ApplyJobLifecycleUpdateInput
+  { jobId, data, actorUserId, preloaded, notifyCustomer }: ApplyJobLifecycleUpdateInput
 ): Promise<LifecycleResult | null> {
   const existing =
     preloaded ??
@@ -392,6 +399,7 @@ async function runLifecycleTransaction(
     customerName: formatCustomerName(updated.customer),
     address: updated.property.address,
     actorUserId: actorUserId ?? null,
+    notifyCustomer: notifyCustomer ?? true,
   };
 
   await queueDigestItems(context);

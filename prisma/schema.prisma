@@ -328,6 +328,12 @@ model Job {
   requestCategory          String?
   requestIssue             String?
   requestAvailableWeekdays Json?
+  /// Momento en que el técnico dejó (o cambió) una nota interna al completar la visita.
+  techNoteAt               DateTime?   @db.Timestamptz(3)
+  /// Momento en que un admin marcó la nota del técnico como atendida.
+  techNoteReviewedAt       DateTime?   @db.Timestamptz(3)
+  /// Cambio puntual del día (técnico o fecha) que no debe propagarse al plan recurrente.
+  oneOffChangeAt           DateTime?   @db.Timestamptz(3)
   createdAt                DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt                DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -349,6 +355,7 @@ model Job {
   @@index([serviceTierId])
   @@index([type, requestedAt])
   @@index([planId])
+  @@index([techNoteAt])
 }
 
 model ServiceTier {

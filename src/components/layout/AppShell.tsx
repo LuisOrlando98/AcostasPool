@@ -127,6 +127,22 @@ const adminNavItems = (t: (key: string) => string): NavItem[] => [
     ),
   },
   {
+    label: t("nav.admin.info"),
+    href: "/admin/info",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        className={iconClassName}
+      >
+        <circle cx="12" cy="12" r="8.5" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v5.5M12 7.75v.25" />
+      </svg>
+    ),
+  },
+  {
     label: t("nav.admin.routes"),
     href: "/admin/routes",
     icon: (

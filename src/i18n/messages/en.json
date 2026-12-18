@@ -166,7 +166,8 @@
       "serviceAgreement": "Service Agreement",
       "helpCenter": "Help",
       "requests": "Requests",
-      "accounting": "Accounting"
+      "accounting": "Accounting",
+      "info": "Information"
     },
     "tech": {
       "route": "My Route",
@@ -303,7 +304,8 @@
         "INVOICE_SENT": "Notify when a new invoice is sent to this customer.",
         "PAYMENT_RECEIVED": "Notify when a payment is received (Stripe or manually recorded).",
         "MEMBERSHIP_PAYMENT_FAILED": "Notify when a customer's autopay membership charge fails.",
-        "MEMBERSHIP_SETUP_OVERDUE": "Notify when a customer does not pay their membership within 7 days."
+        "MEMBERSHIP_SETUP_OVERDUE": "Notify when a customer does not pay their membership within 7 days.",
+        "SERVICE_NOTICE": "Shows notices from our team (weather, changes to your visit) in your portal. The email is always sent."
       }
     },
     "group": {
@@ -325,7 +327,9 @@
     },
     "paymentReceived": "Payment received",
     "membershipSetupOverdue": "Membership not paid on time",
-    "membershipPaymentFailed": "Autopay charge failed"
+    "membershipPaymentFailed": "Autopay charge failed",
+    "serviceNotice": "Notice from AcostasPool",
+    "techNoteLeft": "left an internal note"
   },
   "account": {
     "title": "My account",
@@ -682,6 +686,13 @@
         "kicker": "Developer access",
         "title": "Testing and audit console",
         "cta": "Open developer console"
+      },
+      "techNotes": {
+        "title": "Technician notes",
+        "pending": "{{count}} to review",
+        "viewAll": "View all",
+        "empty": "No pending notes.",
+        "chip": "Tech note"
       }
     },
     "routes": {
@@ -1103,6 +1114,34 @@
         "viewToggle": "Calendar view",
         "weekView": "Week",
         "monthView": "Month"
+      },
+      "dayChange": {
+        "button": "Day change",
+        "title": "One-day change",
+        "subtitle": "Move selected visits to another technician or date for this day only. Recurring routes stay as they are.",
+        "date": "Day",
+        "jobsTitle": "Visits that day",
+        "selectAll": "Select all",
+        "noJobs": "There are no pending visits on this day.",
+        "technician": "Send to technician",
+        "keepTechnician": "Keep current technician",
+        "targetDate": "Move to date",
+        "keepDate": "Leave empty to keep the day",
+        "notifyTitle": "Notify affected customers",
+        "notifyHelper": "Email + notification in their portal. Uncheck it to make the change silently.",
+        "subject": "Subject",
+        "message": "Message",
+        "defaultSubject": "Change to your pool service",
+        "defaultMessage": "Hello {{customer_name}},\n\nDue to the weather, we had to adjust today's route. Your pool service has been reorganized and our team will take care of it as soon as possible.\n\nThank you for your understanding.\nAcostasPool",
+        "apply": "Apply to {{count}} visit(s)",
+        "applying": "Applying...",
+        "needChange": "Choose a technician or a date.",
+        "error": "The change could not be applied. Try again.",
+        "partialError": "{{count}} visit(s) could not be changed.",
+        "badge": "One-day change",
+        "techNoteBadge": "Tech note",
+        "unassigned": "Unassigned",
+        "summary": "{{count}} selected"
       }
     },
     "technicians": {
@@ -3300,6 +3339,87 @@
         "invalidDate": "Enter a valid date.",
         "deleteBlocked": "This request already has photos or an invoice attached and can't be deleted."
       }
+    },
+    "info": {
+      "title": "Information",
+      "subtitle": "Technician notes, coverage alerts and notices to customers in one place.",
+      "tabs": {
+        "notes": "Technician notes",
+        "coverage": "Coverage",
+        "notices": "Notices to customers"
+      },
+      "stats": {
+        "pendingNotes": "Notes to review",
+        "pendingNotesHelper": "Left by technicians",
+        "withoutPlan": "Customers without a plan",
+        "withoutPlanHelper": "Active, no recurring service",
+        "withoutTechnician": "Plans without technician",
+        "withoutTechnicianHelper": "Visits nobody is assigned to",
+        "noticesSent": "Recent notices",
+        "noticesSentHelper": "Sent to customers"
+      },
+      "notes": {
+        "title": "Technician internal notes",
+        "subtitle": "What technicians wrote when completing a visit. Mark each one once you have handled it.",
+        "pendingChip": "Needs attention",
+        "reviewedChip": "Handled",
+        "markReviewed": "Mark as handled",
+        "reopen": "Mark as pending",
+        "markAll": "Mark all as handled",
+        "viewJob": "View job",
+        "empty": "No pending notes. You are all caught up.",
+        "emptyNote": "(empty note)",
+        "showReviewed": "Show handled notes ({{count}})",
+        "hideReviewed": "Hide handled notes"
+      },
+      "coverage": {
+        "withoutPlanTitle": "Customers without a service plan",
+        "withoutPlanSubtitle": "Active customers with no recurring plan: no visits are being generated for them.",
+        "withoutPlanEmpty": "Every active customer has a plan.",
+        "createPlan": "Open customer",
+        "withoutTechnicianTitle": "Plans without a technician",
+        "withoutTechnicianSubtitle": "Active plans whose visits are created without anyone assigned.",
+        "withoutTechnicianEmpty": "Every active plan has a technician.",
+        "assignTechnician": "Assign technician",
+        "nextVisit": "Next visit: {{date}}"
+      },
+      "notices": {
+        "recipientsTitle": "Recipients",
+        "recipientsSubtitle": "Filter and select the customers who will receive the notice.",
+        "searchPlaceholder": "Name or email",
+        "filterDate": "With service on",
+        "filterDateHelper": "Showing customers with a pending visit that day (next 3 weeks).",
+        "filterTechnician": "Technician",
+        "filterWeekday": "Route day",
+        "allWeekdays": "All days",
+        "includeInactive": "Include inactive customers",
+        "selectAll": "Select all ({{count}})",
+        "selectedCount": "{{count}} selected",
+        "clearSelection": "Clear",
+        "noRecipients": "No customers match these filters.",
+        "noEmail": "No email (portal only)",
+        "composeTitle": "Write the notice",
+        "composeSubtitle": "It arrives by email and as a notification in the customer portal.",
+        "subject": "Subject",
+        "subjectPlaceholder": "E.g. Change to your service due to rain",
+        "message": "Message",
+        "messagePlaceholder": "Hello {{customer_name}}, due to the rain we will...",
+        "insertName": "+ Customer name",
+        "preview": "Preview",
+        "previewName": "Customer name",
+        "deliveryHelper": "Emails go out in batches over the next few minutes.",
+        "send": "Send to {{count}} customer(s)",
+        "confirmTitle": "Send this notice?",
+        "confirmDescription": "{{count}} customer(s) will receive an email and a notification in their portal. This cannot be undone.",
+        "confirmWithoutEmail": "{{count}} of them have no email and will only see it in the portal.",
+        "sent": "Notice sent to {{count}} customer(s). {{emails}} email(s) queued.",
+        "sentWithoutEmail": "{{count}} without email (portal only).",
+        "sendError": "The notice could not be sent. Try again.",
+        "historyTitle": "Recent notices",
+        "historyEmpty": "No notices have been sent yet.",
+        "historyRecipients": "{{count}} recipient(s)",
+        "sourceDayChange": "Day change"
+      }
     }
   },
   "pay": {
@@ -3383,6 +3503,10 @@
           "status": "Status",
           "details": "Details"
         }
+      },
+      "notices": {
+        "title": "Notices",
+        "subtitle": "Messages from our team about your service."
       }
     },
     "request": {

@@ -5,6 +5,13 @@ import { requireRole } from "@/lib/auth/guards";
 import { getJobStatusLabel } from "@/lib/constants";
 import { getRequestLocale, getTranslations } from "@/i18n/server";
 import { formatInBusinessTimeZone } from "@/lib/timezone";
+import {
+  readServiceNoticePayload,
+  SERVICE_NOTICE_EVENT,
+} from "@/lib/notices/service-notice";
+
+/** Avisos del equipo que se muestran en el inicio del portal. */
+const HOME_NOTICES_LIMIT = 5;
 
 export default async function ClientPage() {
   const session = await requireRole("CUSTOMER");
@@ -20,6 +27,12 @@ export default async function ClientPage() {
       },
       invoices: {
         orderBy: { createdAt: "desc" },
+      },
+      notifications: {
+        where: { recipientRole: "CUSTOMER", eventType: SERVICE_NOTICE_EVENT },
+        orderBy: { createdAt: "desc" },
+        take: HOME_NOTICES_LIMIT,
+        select: { id: true, createdAt: true, payload: true },
       },
     },
   });
@@ -58,6 +71,13 @@ export default async function ClientPage() {
     );
 
   const recentCompletedJobs = completedJobs.slice(0, 8);
+
+  const notices = customer.notifications.flatMap((notification) => {
+    const notice = readServiceNoticePayload(notification.payload);
+    return notice
+      ? [{ id: notification.id, createdAt: notification.createdAt, ...notice }]
+      : [];
+  });
 
   return (
     <AppShell
@@ -108,6 +128,38 @@ export default async function ClientPage() {
           <p className="mt-2 text-xs text-slate-600">{t("client.home.stats.history")}</p>
         </article>
       </section>
+
+      {notices.length > 0 ? (
+        <section id="notices" className="app-card scroll-mt-24 p-4 shadow-contrast sm:p-5">
+          <div>
+            <h2 className="text-lg font-semibold">{t("client.home.notices.title")}</h2>
+            <p className="text-sm text-slate-500">{t("client.home.notices.subtitle")}</p>
+          </div>
+          <div className="mt-4 space-y-3">
+            {notices.map((notice) => (
+              <article
+                key={notice.id}
+                className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="min-w-0 break-words text-sm font-semibold text-slate-900">
+                    {notice.subject}
+                  </h3>
+                  <p className="shrink-0 text-xs text-slate-500">
+                    {formatInBusinessTimeZone(notice.createdAt, locale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </p>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">
+                  {notice.message}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="app-card p-4 shadow-contrast sm:p-5">
         <div className="rounded-2xl border border-sky-100 bg-[linear-gradient(120deg,rgba(14,165,233,0.08),rgba(34,197,94,0.04),rgba(255,255,255,0.9))] p-4 sm:p-5">

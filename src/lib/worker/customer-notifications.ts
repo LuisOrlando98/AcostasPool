@@ -1,5 +1,11 @@
 import type { Prisma } from "@prisma/client";
+import { getPublicAppUrl } from "@/lib/app-url";
 import { formatCustomerName } from "@/lib/customers/format";
+import {
+  buildServiceNoticeEmail,
+  readServiceNoticePayload,
+  SERVICE_NOTICE_EVENT,
+} from "@/lib/notices/service-notice";
 import {
   escapeHtml,
   resolveEmailTemplateLocale,
@@ -56,7 +62,9 @@ const CUSTOMER_EMAIL_WHERE = {
   eventType: { in: [...CUSTOMER_NOTIFICATION_EVENTS] },
 } as const satisfies Prisma.NotificationWhereInput;
 
-const TEMPLATE_BY_EVENT: Record<CustomerNotificationEvent, EmailTemplateId> = {
+type JobNotificationEvent = Exclude<CustomerNotificationEvent, "SERVICE_NOTICE">;
+
+const TEMPLATE_BY_EVENT: Record<JobNotificationEvent, EmailTemplateId> = {
   SERVICE_SCHEDULED: "CUSTOMER_SERVICE_SCHEDULED",
   SERVICE_RESCHEDULED: "CUSTOMER_SERVICE_RESCHEDULED",
   JOB_COMPLETED: "CUSTOMER_JOB_COMPLETED",
@@ -65,6 +73,7 @@ const TEMPLATE_BY_EVENT: Record<CustomerNotificationEvent, EmailTemplateId> = {
 const CLAIMED_NOTIFICATION_SELECT = {
   id: true,
   eventType: true,
+  customerId: true,
   payload: true,
   attempts: true,
   createdAt: true,
@@ -203,6 +212,55 @@ async function buildCustomerEmail(
   });
 }
 
+/** Aviso del equipo: el contenido viaja en el payload y el destinatario es el cliente de la fila. */
+async function deliverServiceNotice(
+  deps: WorkerTaskDeps,
+  notification: ClaimedNotification
+): Promise<DeliveryStatus> {
+  const { db, logger, mailer } = deps;
+  const context = { notificationId: notification.id, eventType: notification.eventType };
+  const notice = readServiceNoticePayload(notification.payload);
+  if (!notice || !notification.customerId) {
+    logger.warn("service notice has no content or customer", context);
+    return "FAILED";
+  }
+  const customer = await db.customer.findUnique({
+    where: { id: notification.customerId },
+    select: { nombre: true, apellidos: true, email: true, idiomaPreferencia: true },
+  });
+  const to = customer?.email.trim() ?? "";
+  if (!customer || !to) {
+    logger.warn("service notice customer has no e-mail address", context);
+    return "FAILED";
+  }
+  const message = buildServiceNoticeEmail({
+    subject: notice.subject,
+    message: notice.message,
+    locale: resolveEmailTemplateLocale(customer.idiomaPreferencia),
+    portalUrl: `${getPublicAppUrl()}/client`,
+  });
+  const result = await mailer({
+    to,
+    recipientName: formatCustomerName(customer),
+    recipientRole: "CUSTOMER",
+    template: "CUSTOMER_SERVICE_NOTICE",
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    customerId: notification.customerId,
+    metadata: { ...context, broadcastId: notice.broadcastId, attempt: notification.attempts },
+  });
+  if (!result.ok) {
+    logger.warn("service notice e-mail not sent", {
+      ...context,
+      attempt: notification.attempts,
+      reason: result.reason,
+      error: result.error,
+    });
+  }
+  return result.ok ? "SENT" : "FAILED";
+}
+
 async function deliver(
   deps: WorkerTaskDeps,
   notification: ClaimedNotification
@@ -213,6 +271,9 @@ async function deliver(
   if (!isCustomerEvent(notification.eventType)) {
     logger.warn("notification event has no customer template", context);
     return "FAILED";
+  }
+  if (notification.eventType === SERVICE_NOTICE_EVENT) {
+    return deliverServiceNotice(deps, notification);
   }
   const jobId = readString(asRecord(notification.payload), "jobId");
   if (!jobId) {
